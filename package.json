@@ -16,6 +16,7 @@
     "coverage": "vitest run --coverage",
     "check": "pnpm build && pnpm typecheck && pnpm test:types && pnpm test:runtime && pnpm lint && pnpm format:check && vitest run",
     "test:types": "tsc -p test-dts",
+    "test:types:ts53": "pnpm --package=typescript@5.3.3 dlx tsc -p test-dts --noEmit",
     "test:runtime": "node scripts/runtime.mjs",
     "test:browser": "node scripts/browser.mjs",
     "example:ssr": "node scripts/ssr.mjs",

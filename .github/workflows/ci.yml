@@ -26,6 +26,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --strict-peer-dependencies
       - run: pnpm check
+      - name: Check public declarations with TypeScript 5.3
+        if: matrix.node == '24'
+        run: pnpm test:types:ts53
       - name: Enforce coverage and bundle budgets
         if: matrix.node == '24'
         run: |

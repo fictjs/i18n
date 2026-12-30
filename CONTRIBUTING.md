@@ -9,7 +9,7 @@ pnpm coverage
 pnpm size
 ```
 
-`pnpm check` builds both packages, checks implementation and consumer types, smoke-tests the runtime, runs ESLint and Prettier, then runs Vitest. Build before running individual scripts so that the package exports and Fict metadata exist. `pnpm test` rebuilds before Vitest. Coverage resolves public imports to source and runs separate project and runtime thresholds. Use `pnpm format` to format changes.
+`pnpm check` builds both packages, checks implementation and consumer types, smoke-tests the runtime, runs ESLint and Prettier, then runs Vitest. Build before running individual scripts so that the package exports and Fict metadata exist. Run `pnpm test:types:ts53` to check the runtime declarations with TypeScript 5.3.3 in addition to the workspace compiler. `pnpm test` rebuilds before Vitest. Coverage resolves public imports to source and runs separate project and runtime thresholds. Use `pnpm format` to format changes.
 
 ## Layout
 
