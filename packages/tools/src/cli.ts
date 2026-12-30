@@ -14,6 +14,7 @@ const help = `Usage: fict-i18n <command> [options]
   extract     Print message contracts and call sites as JSON
   typegen     Write TypeScript declarations
   compile     Build runtime catalogs and declarations
+  watch       Compile on changes until interrupted
   pseudo      Print pseudo-localized dictionaries as JSON
 
   --root <dir>      Project root (defaults to current working directory)
@@ -85,7 +86,7 @@ async function main() {
   }
   if (
     positionals.length > 1 ||
-    !['init', 'check', 'extract', 'compile', 'typegen', 'pseudo'].includes(command)
+    !['init', 'check', 'extract', 'compile', 'typegen', 'watch', 'pseudo'].includes(command)
   )
     throw new Error('Unknown command. Run fict-i18n --help.')
   const root = resolve(values.root ?? '.')
@@ -104,6 +105,34 @@ async function main() {
     ...(values.locale && command !== 'pseudo'
       ? { compiler: { mode: 'static', locale: values.locale } }
       : {}),
+  }
+  if (command === 'watch') {
+    const { watchProject } = await import('./watch.js')
+    const close = await watchProject(options, (result) => {
+      if (result instanceof Error) {
+        if (values.json) console.log(JSON.stringify({ ok: false, message: result.message }))
+        else console.error(result.message)
+        return
+      }
+      const {
+        project: { diagnostics },
+        ok,
+        written,
+        removed,
+      } = result
+      if (values.json) console.log(JSON.stringify({ ok, diagnostics, written, removed }))
+      else {
+        for (const issue of diagnostics) console.error(formatDiagnostic(issue))
+        console.log(
+          (ok ? written.length + ' files written' : 'Build failed') + '. Watching for changes…',
+        )
+      }
+    })
+    for (const signal of ['SIGINT', 'SIGTERM'] as const)
+      process.once(signal, () => {
+        void close()
+      })
+    return
   }
   const result =
     command === 'compile' || command === 'typegen'

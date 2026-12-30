@@ -5,7 +5,7 @@ import {
   type Fallback,
   type Formats,
 } from '@fictjs/i18n/core'
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { resolve, relative, isAbsolute, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -164,7 +164,7 @@ export async function loadConfig(options: ProjectOptions = {}) {
         .find((f) => existsSync(f))
   if (!file) throw new Error('Missing fict-i18n.config.ts. Run fict-i18n init.')
   const url = pathToFileURL(file)
-  url.searchParams.set('reload', String(Date.now()))
+  url.searchParams.set('reload', String(statSync(file, { bigint: true }).ctimeNs))
   const mod = await import(url.href)
   return { config: resolveProject(mod.default), file }
 }
