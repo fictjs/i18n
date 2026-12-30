@@ -10,3 +10,16 @@ export {
   type Fallback,
 } from './locale.js'
 export { IntlCache, type Formats, type FormatterOptions, type NumberOptions } from './intl.js'
+export {
+  CATALOG_FORMAT,
+  defineMessages,
+  flattenMessages,
+  normalizeCatalog,
+  readCatalog,
+  type Messages,
+  type Message,
+  type Part,
+  type Cases,
+  type CompiledCatalog,
+  type CatalogInput,
+} from './catalog.js'
