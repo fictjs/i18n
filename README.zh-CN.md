@@ -25,11 +25,11 @@ pnpm example:vite
 - [流式 SSR](examples/ssr) 使用 `pnpm example:ssr` 启动。打开 `http://127.0.0.1:4174/?locale=ar&mode=stream`，也可以将 `mode` 改成 `hydrate` 或 `csr`。
 - [Fict Kit](examples/kit) 使用 `pnpm example:kit` 启动。访问 `/en`、`/zh-CN` 或 `/ar`，再通过链接切换语言。
 
-发布前可按[本地打包说明](CONTRIBUTING.md#test-the-packages-locally)在独立项目试用。运行时依赖 `@fictjs/runtime@^0.40.0` 和现代 Intl API，支持 Node 18 及以上版本，提供 ESM、CommonJS 和对应的类型声明。构建工具采用 ESM，要求 Node 22.18 及以上版本。Vite 插件的版本范围为 `^7.3.8 || ^8.4.6`。
+要在独立项目试用尚未发布的改动，请参阅[本地打包说明](CONTRIBUTING.md#test-the-packages-locally)。运行时依赖 `@fictjs/runtime@^0.40.0` 和现代 Intl API，支持 Node 18 及以上版本，提供 ESM、CommonJS 和对应的类型声明。构建工具采用 ESM，要求 Node 22.18 及以上版本。Vite 插件的版本范围为 `^7.3.8 || ^8.4.6`。
 
 ## 接入已有 Fict 应用
 
-以下示例假定已配置 Fict、页面有 `#app` 容器，TypeScript 的 `jsxImportSource` 为 `fict`。从包注册表安装时使用以下包名。
+以下示例假定已配置 Fict、页面有 `#app` 容器，TypeScript 的 `jsxImportSource` 为 `fict`。从 npm 安装[运行时](https://www.npmjs.com/package/@fictjs/i18n)和[构建工具](https://www.npmjs.com/package/@fictjs/i18n-tools)。如果锁文件固定了 `@fictjs/i18n-tools@0.1.0`，请升级到 0.1.1 或更高版本，解决 `workspace:^` 导致的安装错误。
 
 ```sh
 pnpm add @fictjs/i18n

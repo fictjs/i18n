@@ -2,6 +2,12 @@
 
 Internationalization for Fict 0.40. The runtime exposes ESM, CommonJS and TypeScript declarations. It uses the application's `@fictjs/runtime` instance and the platform's `Intl` APIs.
 
+Install the runtime in an existing Fict app.
+
+```sh
+npm install @fictjs/i18n
+```
+
 ```tsx
 import { createI18n, I18nProvider, useI18n } from '@fictjs/i18n'
 

@@ -2,12 +2,13 @@
 
 Build-time tools for [Fict i18n](https://github.com/fictjs/i18n). Use Node 22.18 or newer. The compiler is ESM and the Vite integration is optional.
 
-In an existing Fict app with `@fictjs/i18n` installed, add this package as a development dependency. Run the following commands from the app root.
+In an existing Fict app with `@fictjs/i18n` installed, add this package as a development dependency. If a lockfile pins version 0.1.0, update to 0.1.1 or later to resolve the `workspace:^` installation error.
 
 ```sh
-pnpm exec fict-i18n init
-pnpm exec fict-i18n compile
-pnpm exec fict-i18n check
+npm install --save-dev @fictjs/i18n-tools
+npx fict-i18n init
+npx fict-i18n compile
+npx fict-i18n check
 ```
 
 `init` creates `fict-i18n.config.ts` and English and Chinese catalogs. `compile` emits typed lazy imports under `src/i18n.generated`. Use the generated `options` when constructing your application.

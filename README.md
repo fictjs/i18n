@@ -25,11 +25,11 @@ pnpm example:vite
 - [Streaming SSR](examples/ssr) runs with `pnpm example:ssr`. Try `http://127.0.0.1:4174/?locale=ar&mode=stream`. The demo also accepts `hydrate` and `csr`.
 - [Fict Kit](examples/kit) runs with `pnpm example:kit`. Visit `/en`, `/zh-CN` or `/ar` and follow a language link.
 
-To try the packages outside the workspace before publication, use [local tarballs](CONTRIBUTING.md#test-the-packages-locally). Runtime consumers need `@fictjs/runtime@^0.40.0` and modern Intl APIs. The runtime supports Node 18+ and exposes ESM and CommonJS. The ESM build tools require Node 22.18+. The Vite integration targets `^7.3.8 || ^8.4.6`.
+To try unpublished changes in another project, use [local tarballs](CONTRIBUTING.md#test-the-packages-locally). Runtime consumers need `@fictjs/runtime@^0.40.0` and modern Intl APIs. The runtime supports Node 18+ and exposes ESM and CommonJS. The ESM build tools require Node 22.18+. The Vite integration targets `^7.3.8 || ^8.4.6`.
 
 ## Add to a Fict Vite application
 
-When installing from a registry, use the following package names. Start from an existing Fict project with a `#app` element and `jsxImportSource` set to `fict`.
+Start from a Fict project with a `#app` element and `jsxImportSource` set to `fict`. Install the [runtime](https://www.npmjs.com/package/@fictjs/i18n) and [build tools](https://www.npmjs.com/package/@fictjs/i18n-tools) from npm. If your lockfile pins `@fictjs/i18n-tools@0.1.0`, update to 0.1.1 or later to resolve the `workspace:^` installation error.
 
 ```sh
 pnpm add @fictjs/i18n
