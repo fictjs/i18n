@@ -43,9 +43,10 @@ jobs:
       - if: matrix.node == '24'
         run: node scripts/runtime.mjs
 
+  # Playwright 1.58.2 has Linux browser builds for Ubuntu 24.04.
   integration:
     name: Browser applications and server rendering
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -64,7 +65,7 @@ jobs:
 
   consumer:
     name: Packed consumer on Vite ${{ matrix.vite }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false

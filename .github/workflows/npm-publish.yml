@@ -11,7 +11,7 @@ permissions:
 jobs:
   prepare:
     name: Verify packages and preview npm publication
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Match the Playwright consumer jobs in CI.
     timeout-minutes: 25
     outputs:
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
