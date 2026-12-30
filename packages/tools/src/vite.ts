@@ -1,3 +1,5 @@
+import MagicString from 'magic-string'
+import { extractSource } from './extract.js'
 import { resolve } from 'node:path'
 import { normalizePath, type Plugin } from 'vite'
 import type { ProjectOptions } from './config.js'
@@ -92,6 +94,25 @@ export function i18n(options: I18nPluginOptions = {}): Plugin {
       if (!dev && inputKind(current.project.config, file, current.file)) current = await compile()
     },
     transform(code, id, meta) {
+      const file = id.split('?')[0]!
+      if (
+        code.includes('@fictjs/i18n') &&
+        code.includes('msg') &&
+        inputKind(current.project.config, file, current.file) === 'source'
+      ) {
+        // Parse the actual input of this hook. Earlier transforms can move source offsets.
+        const refs = extractSource(file, code, current.project.config.defaultNamespace)
+        const output = new MagicString(code)
+        for (const { definition, key } of refs) {
+          if (definition && key)
+            output.overwrite(definition.start, definition.end, JSON.stringify(key))
+        }
+        if (output.hasChanged())
+          return {
+            code: output.toString(),
+            map: output.generateMap({ hires: true, source: file, includeContent: true }),
+          }
+      }
       if (
         !dev ||
         meta?.ssr ||
