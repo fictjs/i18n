@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { devNull } from 'node:os'
 import { test } from 'node:test'
 import { releasePlan, validateVersion } from '../scripts/release.mjs'
 import { newer, publishRelease, verifyPublisher } from '../scripts/publish.mjs'
@@ -14,6 +16,29 @@ function manifests(version) {
 function published(tag, prerelease = false) {
   return { action: 'published', release: { tag_name: tag, prerelease } }
 }
+
+test('npm refuses a direct source-directory publish before contacting the registry', () => {
+  for (const cwd of ['packages/i18n', 'packages/tools']) {
+    const result = spawnSync(
+      'npm',
+      [
+        'publish',
+        '--dry-run',
+        '--offline',
+        '--ignore-scripts=false',
+        '--userconfig',
+        devNull,
+        '--registry=http://127.0.0.1:1/',
+      ],
+      { cwd, encoding: 'utf8' },
+    )
+    assert.equal(result.status, 1, cwd)
+    assert.match(
+      result.stdout + result.stderr,
+      /Publish the verified tarballs through a GitHub Release/,
+    )
+  }
+})
 
 test('a single release tag names both packages in dependency order', () => {
   const release = releasePlan(manifests('0.1.0'), published('v0.1.0'))

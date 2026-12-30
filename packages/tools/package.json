@@ -17,6 +17,9 @@
   "engines": {
     "node": ">=22.18"
   },
+  "scripts": {
+    "prepublishOnly": "node ../../scripts/prepublish.mjs"
+  },
   "publishConfig": {
     "access": "public"
   },

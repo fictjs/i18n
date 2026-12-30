@@ -79,7 +79,8 @@ export function readRelease(directory, { pack = false } = {}) {
   const archives = entries.map(({ name, filename, manifest }) => {
     const file = join(destination, filename)
     const packed = execFileSync('tar', ['-xOf', file, 'package/package.json'], { encoding: 'utf8' })
-    // pnpm rewrites the tools dependency. No workspace references may escape to npm.
+    // pnpm strips the source-only lifecycle guard and rewrites the tools dependency.
+    delete manifest.scripts.prepublishOnly
     if (name === '@fictjs/i18n-tools') manifest.dependencies['@fictjs/i18n'] = '^' + version
     assert.doesNotMatch(packed, /workspace:/)
     assert.deepEqual(JSON.parse(packed), manifest)

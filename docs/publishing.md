@@ -54,6 +54,8 @@ npm view @fictjs/i18n@latest version dist.integrity dist.attestations
 npm view @fictjs/i18n-tools@latest version dist.integrity dist.attestations dependencies
 ```
 
+Publish the two verified archives through the workflow. Running `npm publish` or `npm stage publish` from a workspace directory bypasses pnpm's conversion of `workspace:^` to a public semver range. The source packages guard against this with `prepublishOnly`. pnpm strips this hook when it creates the release archives.
+
 ## Preview locally
 
 Use Node 24 and pnpm 9.1.1 in a clean checkout. The temporary directory must be empty.
