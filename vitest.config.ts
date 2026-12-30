@@ -18,6 +18,18 @@ export default defineConfig({
       provider: 'v8',
       include: ['packages/*/src/**/*.ts'],
       reporter: ['text', 'html'],
+      thresholds: {
+        statements: 92,
+        lines: 94,
+        branches: 86,
+        functions: 93,
+        'packages/i18n/src/**': {
+          statements: 94,
+          lines: 96,
+          branches: 88,
+          functions: 95,
+        },
+      },
     },
   },
 })
