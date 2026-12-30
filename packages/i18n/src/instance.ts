@@ -24,6 +24,8 @@ export interface I18nOptions extends TranslationOptions {
   locale: string
   locales?: readonly string[]
   fallbackLocale?: Fallback
+  /** Pre-resolved initial fallback chain for deterministic SSR hydration. */
+  initialChain?: readonly string[]
   defaultNamespace?: string
   /** Source shorthand for the default namespace, keyed by locale. */
   messages?: Readonly<Record<string, CatalogInput>>
@@ -67,6 +69,11 @@ export function createI18n(options: I18nOptions) {
   )
   const fallback = createFallbackResolver(options.fallbackLocale)
   const chains = new Map(locales.map((tag) => [tag, fallback(tag)]))
+  if (options.initialChain) {
+    const chain = canonicalLocales(options.initialChain)
+    if (chain[0] !== initial) throw new RangeError('Invalid initial locale chain')
+    chains.set(initial, chain)
+  }
   const directions = new Map(
     locales.map((tag) => [tag, options.directions?.[tag] ?? directionOf(tag)]),
   )
@@ -77,6 +84,7 @@ export function createI18n(options: I18nOptions) {
   const zone = createSignal(validateZone(options.timeZone ?? 'UTC'))
   const pending = createSignal(false)
   const now = options.now ?? Date.now()
+  if (!Number.isFinite(now)) throw new RangeError('Invalid initial time')
   const used = new Set<string>()
   const active = new Set<string>()
   let transition: AbortController | undefined
@@ -228,7 +236,9 @@ export function createI18n(options: I18nOptions) {
     parseLocale: (value: string) => matchLocale(value, locales),
     translate,
     rich,
+    getLocaleChain: () => [...chains.get(activeLocale())!],
     has(namespace: string, key: string) {
+      used.add(namespace)
       return chains
         .get(activeLocale())!
         .some((tag) => registry.read(tag, namespace)?.messages[key] !== undefined)

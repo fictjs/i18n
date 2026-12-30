@@ -31,10 +31,15 @@ export class IntlCache {
   private readonly entries = new Map<string, IntlTypes[keyof IntlTypes]>()
   constructor(
     readonly capacity = 64,
-    private readonly bridge?: FormatBridge,
+    private bridge: FormatBridge | undefined = undefined,
   ) {
     if (!Number.isSafeInteger(capacity) || capacity < 1)
       throw new RangeError('Invalid Intl cache capacity')
+  }
+
+  /** Release the transient hydration cache after the initial DOM has been claimed. */
+  disconnect() {
+    this.bridge = undefined
   }
 
   get size() {
