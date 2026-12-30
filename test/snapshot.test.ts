@@ -101,3 +101,28 @@ it('records has-only message dependencies for conditional markup', () => {
   ).toContain('yes')
   expect(hydrateI18n(i18n.snapshot()).has('common', 'title')).toBe(true)
 })
+
+it('keeps the SSR namespaces active for early switches and preserves their original loaders', async () => {
+  const server = createServerI18n({
+    locale: 'en',
+    locales: ['en', 'de'],
+    messages: { en: { title: 'SSR' } },
+  })
+  const client = hydrateI18n(server.snapshot(['common']), {
+    catalogs: {
+      en: { common: () => ({ title: 'reloaded' }) },
+      de: { common: () => ({ title: 'neu' }) },
+    },
+  })
+  // A switch can start before a component has read any keys.
+  await client.setLocale('de')
+  expect(client.getTranslator()('title')).toBe('neu')
+  await client.setLocale('en')
+  expect(client.getTranslator()('title')).toBe('SSR')
+  client.invalidate('en', 'common')
+  await client.load(['common'])
+  expect(client.getTranslator()('title')).toBe('reloaded')
+  expect(() => readSnapshot({ ...server.snapshot(), defaultNamespace: 'x\0x' })).toThrow()
+  expect(() => createServerI18n({ locale: 'fr', locales: ['en'], initialChain: ['fr'] })).toThrow()
+  expect(() => createServerI18n({ locale: 'fr', defaultNamespace: '' })).toThrow()
+})

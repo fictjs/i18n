@@ -1,5 +1,5 @@
 import { isRecord, readCatalog } from './catalog.js'
-import { createI18n, type I18nOptions } from './instance.js'
+import { createI18n, createInstance, type I18nOptions } from './instance.js'
 import { IntlCache } from './intl.js'
 import { canonicalLocales, type Direction } from './locale.js'
 import type { LoadedCatalogs } from './registry.js'
@@ -110,6 +110,7 @@ export function readSnapshot(value: unknown): I18nSnapshot {
     !Number.isFinite(data.now) ||
     typeof data.defaultNamespace !== 'string' ||
     !data.defaultNamespace ||
+    data.defaultNamespace.includes('\0') ||
     !isRecord(data.results)
   )
     throw new TypeError('Invalid i18n snapshot')
@@ -156,20 +157,20 @@ export function hydrateI18n(data: unknown, options: HydrationOptions = {}) {
   const state = readSnapshot(data)
   const results = state.results
   const cache = new IntlCache(64, (key, format) => results[resultKey(key)] ?? format())
-  const i18n = createI18n({
-    ...options,
-    locale: state.locale,
-    locales: state.locales,
-    timeZone: state.timeZone,
-    directions: { ...options.directions, [state.locale]: state.direction },
-    now: state.now,
-    defaultNamespace: state.defaultNamespace,
-    initialChain: state.chain,
-    cache,
-  })
-  for (const [locale, ns] of Object.entries(state.catalogs)) {
-    for (const [name, catalog] of Object.entries(ns)) i18n.replaceCatalog(locale, name, catalog)
-  }
+  const i18n = createInstance(
+    {
+      ...options,
+      locale: state.locale,
+      locales: state.locales,
+      timeZone: state.timeZone,
+      directions: { ...options.directions, [state.locale]: state.direction },
+      now: state.now,
+      defaultNamespace: state.defaultNamespace,
+      initialChain: state.chain,
+      cache,
+    },
+    state.catalogs,
+  )
   const dispose = i18n.dispose
   return Object.assign(i18n, {
     finishHydration: () => cache.disconnect(),

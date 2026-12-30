@@ -94,8 +94,18 @@ export interface I18n {
 }
 
 export function createI18n(options: I18nOptions): I18n {
+  return createInstance(options)
+}
+
+/** Internal synchronous seed for hydration. Lazy sources remain available for later reloads. */
+export function createInstance(
+  options: I18nOptions,
+  seed?: import('./registry.js').LoadedCatalogs,
+): I18n {
   const initial = canonicalLocale(options.locale)
   const defaultNamespace = options.defaultNamespace ?? 'common'
+  if (!defaultNamespace || defaultNamespace.includes('\0'))
+    throw new TypeError('Invalid default namespace')
   const sources: Record<string, Record<string, CatalogSource>> = Object.create(null)
   for (const [name, ns] of Object.entries(options.catalogs ?? {})) {
     const tag = canonicalLocale(name)
@@ -115,11 +125,12 @@ export function createI18n(options: I18nOptions): I18n {
       : [...new Set([initial, ...Object.keys(sources)])],
   )
   const fallback = createFallbackResolver(options.fallbackLocale)
-  const chains = new Map(locales.map((tag) => [tag, fallback(tag)]))
+  const chains = new Map(locales.map((tag) => [tag, Object.freeze(fallback(tag))]))
   if (options.initialChain) {
     const chain = canonicalLocales(options.initialChain)
-    if (chain[0] !== initial) throw new RangeError('Invalid initial locale chain')
-    chains.set(initial, chain)
+    if (!chains.has(initial) || chain[0] !== initial)
+      throw new RangeError('Invalid initial locale chain')
+    chains.set(initial, Object.freeze(chain))
   }
   const directions = new Map(
     locales.map((tag) => [tag, options.directions?.[tag] ?? directionOf(tag)]),
@@ -134,6 +145,13 @@ export function createI18n(options: I18nOptions): I18n {
   if (!Number.isFinite(now)) throw new RangeError('Invalid initial time')
   const used = new Set<string>()
   const active = new Set<string>()
+  if (seed)
+    for (const [tag, names] of Object.entries(seed)) {
+      for (const [namespace, catalog] of Object.entries(names)) {
+        registry.replace(tag, namespace, catalog)
+        active.add(namespace)
+      }
+    }
   const loading = new Map<string, number>()
   function requiredNamespaces() {
     return new Set([...active, ...loading.keys()])
