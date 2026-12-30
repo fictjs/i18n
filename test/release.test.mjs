@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { releasePlan, validateVersion } from '../scripts/release.mjs'
+import { newer, publishRelease, verifyPublisher } from '../scripts/publish.mjs'
 
 function manifests(version) {
   return ['i18n', 'tools'].map((dir) => ({
@@ -64,4 +65,160 @@ test('reject a private, renamed, misdirected or mismatched package before packin
     Object.assign(source[1], change)
     assert.throws(() => releasePlan(source))
   }
+})
+
+test('compare semver precedence when protecting a dist-tag from rollback', () => {
+  const order = [
+    '0.0.0-stage',
+    '0.0.0',
+    '0.9.0',
+    '0.10.0',
+    '1.0.0-alpha',
+    '1.0.0-alpha.1',
+    '1.0.0-alpha.beta',
+    '1.0.0-beta',
+    '1.0.0-beta.2',
+    '1.0.0-beta.11',
+    '1.0.0-rc.1',
+    '1.0.0',
+  ]
+  for (const [i, a] of order.entries())
+    for (const [j, b] of order.entries()) assert.equal(newer(a, b), i > j, a + ' > ' + b)
+})
+
+const release = {
+  version: '0.1.0',
+  digest: 'tested-digest',
+  tag: 'latest',
+  archives: [
+    { name: '@fictjs/i18n', file: 'runtime.tgz', integrity: 'sha512-runtime' },
+    { name: '@fictjs/i18n-tools', file: 'tools.tgz', integrity: 'sha512-tools' },
+  ],
+}
+const [runtime, tools] = release.archives
+
+test('publishing requires the expected release, tested artifacts and GitHub OIDC', () => {
+  const env = {
+    GITHUB_ACTIONS: 'true',
+    GITHUB_REPOSITORY: 'fictjs/i18n',
+    GITHUB_EVENT_NAME: 'release',
+    GITHUB_REF: 'refs/tags/v0.1.0',
+    EXPECTED_DIGEST: release.digest,
+    ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.com',
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'example',
+  }
+  verifyPublisher(release, env)
+  for (const [key, value] of Object.entries({
+    GITHUB_ACTIONS: 'false',
+    GITHUB_REPOSITORY: 'fork/i18n',
+    GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_REF: 'refs/heads/main',
+    EXPECTED_DIGEST: 'tampered',
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: '',
+    ACTIONS_ID_TOKEN_REQUEST_URL: '',
+    NODE_AUTH_TOKEN: 'example',
+    NPM_TOKEN: 'example',
+    NPM_ID_TOKEN: 'example',
+  }))
+    assert.throws(() => verifyPublisher(release, { ...env, [key]: value }), key)
+})
+
+function metadata(archive, latest = '0.1.0') {
+  return {
+    'dist-tags': { latest },
+    versions: archive ? { '0.1.0': { dist: { integrity: archive.integrity } } } : {},
+  }
+}
+
+const registered = metadata(null, '0.0.0-stage')
+
+function registry(get) {
+  const writes = []
+  return {
+    writes,
+    dryRun: false,
+    get,
+    publish: (file, tag, dryRun) => writes.push({ file, tag, dryRun }),
+    wait: () => {},
+  }
+}
+
+test('preflight stops before publishing the runtime on any tools conflict', async () => {
+  for (const [data, problem] of [
+    [null, /Register both/],
+    [metadata(runtime), /Different tarball/],
+    [metadata(tools, '0.0.1'), /expected latest/],
+    [metadata(null, '0.2.0'), /Refusing/],
+    [new Error('HTTP 503'), /HTTP 503/],
+  ]) {
+    const npm = registry((name) => {
+      if (name === runtime.name) return registered
+      if (data instanceof Error) throw data
+      return data
+    })
+    await assert.rejects(publishRelease(release, npm), problem)
+    assert.deepEqual(npm.writes, [])
+  }
+})
+
+test('only dry runs can preview unregistered packages', async () => {
+  const npm = registry(() => null)
+  await publishRelease(
+    { ...release, tag: 'next', version: '0.1.0-beta.1' },
+    { ...npm, dryRun: true },
+  )
+  assert.deepEqual(npm.writes, [
+    { file: runtime.file, tag: 'next', dryRun: true },
+    { file: tools.file, tag: 'next', dryRun: true },
+  ])
+})
+
+test('verify registry visibility and integrity in dependency order', async () => {
+  const responses = [
+    [runtime, registered],
+    [tools, registered],
+    [runtime, registered],
+    [runtime, metadata(runtime)],
+    [tools, metadata(tools)],
+  ]
+  const npm = registry((name) => {
+    const [expected, data] = responses.shift()
+    assert.equal(name, expected.name)
+    if (name === runtime.name && npm.writes.length) assert.equal(npm.writes.length, 1)
+    return data
+  })
+  await publishRelease(release, npm)
+  assert.equal(responses.length, 0)
+  assert.deepEqual(npm.writes, [
+    { file: runtime.file, tag: 'latest', dryRun: false },
+    { file: tools.file, tag: 'latest', dryRun: false },
+  ])
+})
+
+test('never publish dependent tools if the runtime is unavailable or corrupted', async () => {
+  for (const data of [registered, metadata(tools)]) {
+    const npm = registry(() => (npm.writes.length ? data : registered))
+    await assert.rejects(publishRelease(release, npm), /Timed out|Different tarball/)
+    assert.deepEqual(
+      npm.writes.map((w) => w.file),
+      [runtime.file],
+    )
+  }
+})
+
+test('a retry skips only matching published artifacts and completes a partial release', async () => {
+  let ready = false
+  const npm = registry((name) => {
+    if (name === runtime.name) return metadata(runtime)
+    return ready || npm.writes.length ? metadata(tools) : registered
+  })
+  await publishRelease(release, npm)
+  assert.deepEqual(
+    npm.writes.map((w) => w.file),
+    [tools.file],
+  )
+  ready = true
+  npm.writes.length = 0
+  await publishRelease(release, npm)
+  assert.deepEqual(npm.writes, [])
 })
