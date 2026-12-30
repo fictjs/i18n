@@ -1,3 +1,4 @@
+import { isInline, interpolate } from './dictionary.js'
 import { batch, untrack, type FictNode } from '@fictjs/runtime'
 import { createSignal } from '@fictjs/runtime/advanced'
 import {
@@ -151,6 +152,7 @@ export function createI18n(options: I18nOptions) {
   function translate(namespace: string, key: string, values?: Values) {
     const { tag, message } = resolve(namespace, key)
     if (typeof message === 'string') return message
+    if (isInline(message)) return interpolate(message, values, !!options.isolate)
     return renderMessage(message, values, getFormatter(tag), !!options.isolate).join('')
   }
   function rich(namespace: string, key: string, values?: RichValues<FictNode>): FictNode {

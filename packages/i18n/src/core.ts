@@ -36,3 +36,4 @@ export {
   type Translator,
   type TranslationOptions,
 } from './translator.js'
+export { createDictionary, type Dictionary } from './dictionary.js'

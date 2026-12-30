@@ -1,3 +1,4 @@
+import { isInline, interpolate, scalar } from './dictionary.js'
 import { normalizeCatalog, type Message, type Messages, type CatalogInput } from './catalog.js'
 import { createMessageFormatter, type MessageFormatter, type FormatterOptions } from './intl.js'
 import { canonicalLocale } from './locale.js'
@@ -40,7 +41,7 @@ export function renderMessage<Node>(
   isolate: boolean,
   richIdentity?: string,
 ): (Node | string)[] {
-  const occurrences = new Map<string, number>()
+  let occurrences: Map<string, number> | undefined
   function render(message: Message, pound?: number): (Node | string)[] {
     if (typeof message === 'string') return [message]
     const out: (Node | string)[] = []
@@ -58,14 +59,7 @@ export function renderMessage<Node>(
         throw new TypeError('Missing translation value: ' + name)
       const value = values[name]
       if (kind === undefined) {
-        if (
-          typeof value !== 'string' &&
-          typeof value !== 'number' &&
-          typeof value !== 'bigint' &&
-          typeof value !== 'boolean'
-        )
-          throw new TypeError('Expected a scalar for ' + name)
-        out.push(isolate && typeof value === 'string' ? '\u2068' + value + '\u2069' : String(value))
+        out.push(scalar(value, name, isolate))
       } else if (kind === 1) {
         if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean')
           throw new TypeError('Invalid selector for ' + name)
@@ -94,6 +88,7 @@ export function renderMessage<Node>(
       } else if (kind === 7) {
         if (!richIdentity || typeof value !== 'function')
           throw new TypeError('Expected a rich text handler for ' + name)
+        occurrences ??= new Map()
         const index = occurrences.get(name) ?? 0
         occurrences.set(name, index + 1)
         out.push(
@@ -157,6 +152,7 @@ export function createTranslator<const C extends CatalogInput>(
         tried: [locale],
       })
     if (typeof msg === 'string') return msg
+    if (isInline(msg)) return interpolate(msg, values, !!options.isolate)
     return renderMessage(msg, values, formatter, !!options.isolate).join('')
   }) as Translator<C>
 }

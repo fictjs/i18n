@@ -56,9 +56,10 @@ export function flattenMessages(messages: Messages): Record<string, string> {
   return output
 }
 
-function simple(text: string, key: string): Message {
+export type InlineParts = readonly (string | readonly [string])[]
+export function parseInline(text: string, key: string): string | InlineParts {
   if (!text.includes('{') && !text.includes('}')) return text
-  const parts: Part[] = []
+  const parts: (string | readonly [string])[] = []
   let start = 0
   for (const match of text.matchAll(/\{\s*([\w.-]+)\s*\}/g)) {
     const index = match.index!
@@ -156,6 +157,6 @@ export function normalizeCatalog(input: CatalogInput): CompiledCatalog {
     return readCatalog(input)
   const messages: Record<string, Message> = Object.create(null)
   for (const [key, value] of Object.entries(flattenMessages(input as Messages)))
-    messages[key] = simple(value, key)
+    messages[key] = parseInline(value, key)
   return readCatalog({ format: CATALOG_FORMAT, messages })
 }
