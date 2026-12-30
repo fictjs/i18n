@@ -76,7 +76,9 @@ export function i18n(options: I18nPluginOptions = {}): Plugin {
         if (!current) return false
         const out = normalizePath(current.project.config.output) + '/'
         const path = normalizePath(file)
-        return path.startsWith(out) && !path.startsWith(out + 'messages/')
+        return (
+          path.startsWith(out) && path !== out + 'messages' && !path.startsWith(out + 'messages/')
+        )
       }
       return { server: { watch: { ignored: [ignored] } } }
     },

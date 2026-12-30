@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { build } from 'vite'
+import { expect, it, vi } from 'vitest'
+import { build, createServer } from 'vite'
 import { fixture } from './fixture'
 import { i18n } from '../packages/tools/src/vite'
 
@@ -53,3 +53,83 @@ it('fails the production build for a malformed catalog before application transf
     }),
   ).rejects.toThrow('invalid-json')
 })
+
+it('publishes only changed data and reloads when the generated import map changes', async () => {
+  const { root, config, put } = await fixture()
+  const server = await createServer({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [i18n({ config })],
+    server: { host: '127.0.0.1', port: 0 },
+    optimizeDeps: { noDiscovery: true },
+  })
+  try {
+    await server.listen()
+    const send = vi.spyOn(server.environments.client!.hot, 'send')
+    const url = '/src/i18n.generated/catalogs.js'
+    const transformed = await server.transformRequest(url)
+    expect(transformed?.code).toContain('subscribeCatalogs')
+    const fetchCatalog = async () => {
+      const mod = await server.ssrLoadModule(url)
+      return (await mod.catalogs.en.nav()).messages.home
+    }
+    expect(await fetchCatalog()).toBe('Home')
+    await put('locales/en/nav.json', { home: 'Inbox' })
+    const sent = () => send.mock.calls.map(([payload]) => payload)
+    await vi.waitFor(
+      () =>
+        expect(sent()).toContainEqual(
+          expect.objectContaining({
+            type: 'custom',
+            data: [expect.objectContaining({ locale: 'en', namespace: 'nav' })],
+          }),
+        ),
+      { timeout: 4000 },
+    )
+    expect(await fetchCatalog()).toBe('Inbox')
+    await put('locales/en/nav.json', '{')
+    await vi.waitFor(
+      () =>
+        expect(sent()).toContainEqual(
+          expect.objectContaining({
+            event: expect.stringContaining(':error'),
+            data: expect.stringContaining('invalid-json'),
+          }),
+        ),
+      { timeout: 4000 },
+    )
+    expect(await fetchCatalog()).toBe('Inbox')
+    await put('locales/fr/nav.json', { home: 'Accueil', extra: 'Nouvelle clé' })
+    await put('locales/en/nav.json', { home: 'Welcome' })
+    await vi.waitFor(
+      () => expect(sent()).toContainEqual(expect.objectContaining({ type: 'full-reload' })),
+      { timeout: 4000 },
+    )
+  } finally {
+    await server.close()
+  }
+}, 16000)
+
+it('keeps direct per-message modules visible to the normal Vite watcher', async () => {
+  const { root, config, put } = await fixture()
+  config.compiler = { mode: 'module' }
+  const server = await createServer({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [i18n({ config })],
+    server: { host: '127.0.0.1', port: 0 },
+    optimizeDeps: { noDiscovery: true },
+  })
+  try {
+    await server.listen()
+    const url = '/src/i18n.generated/messages/fr/nav.js'
+    const get = async () => (await server.ssrLoadModule(url)).home()
+    expect(await get()).toBe('Accueil')
+    await put('locales/fr/nav.json', { home: 'Menu' })
+    await vi.waitFor(async () => expect(await get()).toBe('Menu'), { timeout: 5000 })
+  } finally {
+    await server.close()
+  }
+}, 10000)
