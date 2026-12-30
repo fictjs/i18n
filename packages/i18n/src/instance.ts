@@ -18,7 +18,13 @@ import {
   type Values,
   type RichValues,
 } from './translator.js'
-import type { CatalogInput } from './catalog.js'
+import { normalizeCatalog, type CatalogInput } from './catalog.js'
+
+export interface CatalogUpdate {
+  locale: string
+  namespace: string
+  catalog: CatalogInput
+}
 
 export interface I18nOptions extends TranslationOptions {
   locale: string
@@ -31,6 +37,8 @@ export interface I18nOptions extends TranslationOptions {
   messages?: Readonly<Record<string, CatalogInput>>
   catalogs?: Catalogs
   directions?: Readonly<Record<string, Direction>>
+  /** Optional live updates, e.g. from the development server. Dispose to unsubscribe. */
+  subscribeCatalogs?: (publish: (changes: readonly CatalogUpdate[]) => void) => () => void
   maxCatalogs?: number
   now?: number
 }
@@ -223,6 +231,19 @@ export function createI18n(options: I18nOptions) {
     }
   }
 
+  const unsubscribe = options.subscribeCatalogs?.((changes) => {
+    if (closed) return
+    const staged = changes.map(({ locale, namespace, catalog }) => {
+      if (!namespace || namespace.includes('\0')) throw new TypeError('Invalid namespace')
+      return { locale: canonicalLocale(locale), namespace, catalog: normalizeCatalog(catalog) }
+    })
+    batch(() => {
+      for (const { locale, namespace, catalog } of staged)
+        registry.replace(locale, namespace, catalog)
+      evict()
+    })
+  })
+
   return {
     locales,
     defaultNamespace,
@@ -272,6 +293,7 @@ export function createI18n(options: I18nOptions) {
       formatters.clear()
       if (!options.cache) cache.clear()
       pending(false)
+      unsubscribe?.()
     },
   }
 }

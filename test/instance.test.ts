@@ -162,3 +162,25 @@ it('includes newly used namespaces during a pending switch without reloading the
   expect(i18n.translate('b', 'key')).toBe('BB')
   expect(load).toHaveBeenCalledTimes(1)
 })
+
+it('commits live updates as a checked group and releases the subscription once', () => {
+  const stop = vi.fn()
+  let push!: (changes: readonly import('../packages/i18n/src').CatalogUpdate[]) => void
+  const i = createI18n({
+    locale: 'en',
+    messages: { en: { ok: 'before' } },
+    subscribeCatalogs: (notify) => {
+      push = notify
+      return stop
+    },
+  })
+  const update = { locale: 'en', namespace: 'common', catalog: { ok: 'after' } }
+  expect(() => push([update, { ...update, namespace: '' }])).toThrow()
+  expect(i.getTranslator()('ok')).toBe('before')
+  push([update])
+  expect(i.getTranslator()('ok')).toBe('after')
+  i.dispose()
+  i.dispose()
+  push([update])
+  expect(stop).toHaveBeenCalledOnce()
+})

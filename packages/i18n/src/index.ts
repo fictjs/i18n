@@ -5,6 +5,7 @@ export {
   type I18nOptions,
   type LoadOptions,
   type SwitchOptions,
+  type CatalogUpdate,
 } from './instance.js'
 export type {
   Catalogs,
