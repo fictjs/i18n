@@ -92,6 +92,16 @@
         "types": "./dist/browser.d.cts",
         "default": "./dist/browser.cjs"
       }
+    },
+    "./kit": {
+      "import": {
+        "types": "./dist/kit.d.ts",
+        "default": "./dist/kit.js"
+      },
+      "require": {
+        "types": "./dist/kit.d.cts",
+        "default": "./dist/kit.cjs"
+      }
     }
   },
   "peerDependencies": {
