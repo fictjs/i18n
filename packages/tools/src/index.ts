@@ -35,3 +35,4 @@ export {
   type OutputCatalogs,
 } from './generate.js'
 export { messageExportName } from './modules.js'
+export { pseudoLocalize, type PseudoLocale } from './pseudo.js'

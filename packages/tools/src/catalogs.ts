@@ -1,3 +1,4 @@
+import { isPseudoLocale, pseudoLocalize } from './pseudo.js'
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import { glob } from 'tinyglobby'
@@ -221,6 +222,26 @@ export async function readProject(config: ResolvedConfig): Promise<Project> {
         namespace,
         relative(config.root, abs),
         await readFile(abs, 'utf8'),
+      )
+    }
+  }
+  for (const locale of config.locales) {
+    if (!isPseudoLocale(locale) || locale === config.sourceLocale) continue
+    for (const source of project.catalogs.filter((c) => c.locale === config.sourceLocale)) {
+      if (project.catalogs.some((c) => c.locale === locale && c.namespace === source.namespace))
+        continue
+      const entries = Object.fromEntries(
+        [...source.entries].map(([key, entry]) => [
+          key,
+          pseudoLocalize(entry.text, locale, config.compiler.ignoreTag),
+        ]),
+      )
+      parseCatalog(
+        project,
+        locale,
+        source.namespace,
+        catalogPath(config, locale, source.namespace),
+        JSON.stringify(entries),
       )
     }
   }
