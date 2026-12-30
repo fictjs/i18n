@@ -74,7 +74,12 @@ it('publishes only changed data and reloads when the generated import map change
     configFile: false,
     logLevel: 'silent',
     plugins: [i18n({ config })],
-    server: { host: '127.0.0.1', port: 0 },
+    server: {
+      host: '127.0.0.1',
+      port: 0,
+      // Chokidar can coalesce separate saves of nav.json within 50 ms.
+      watch: { awaitWriteFinish: { stabilityThreshold: 75, pollInterval: 10 } },
+    },
     optimizeDeps: { noDiscovery: true },
   })
   try {
@@ -114,8 +119,10 @@ it('publishes only changed data and reloads when the generated import map change
       { timeout: 4000 },
     )
     expect(await fetchCatalog()).toBe('Inbox')
-    await put('locales/fr/nav.json', { home: 'Accueil', extra: 'Nouvelle clé' })
     await put('locales/en/nav.json', { home: 'Welcome' })
+    await vi.waitFor(async () => expect(await fetchCatalog()).toBe('Welcome'), { timeout: 4000 })
+    expect(sent()).not.toContainEqual(expect.objectContaining({ type: 'full-reload' }))
+    await put('locales/fr/nav.json', { home: 'Accueil', extra: 'Nouvelle clé' })
     await vi.waitFor(
       () => expect(sent()).toContainEqual(expect.objectContaining({ type: 'full-reload' })),
       { timeout: 4000 },
