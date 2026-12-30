@@ -1,5 +1,6 @@
+import { basename, dirname, join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { build, createServer } from 'vite'
+import { build, createServer, type ViteDevServer } from 'vite'
 import { fixture } from './fixture'
 import { i18n } from '../packages/tools/src/vite'
 
@@ -54,6 +55,17 @@ it('fails the production build for a malformed catalog before application transf
   ).rejects.toThrow('invalid-json')
 })
 
+// Vite can start listening and emit "ready" while Chokidar is still discovering nested files.
+async function waitForWatchedFiles(server: ViteDevServer, ...files: string[]) {
+  await vi.waitFor(() => {
+    const watched = server.watcher.getWatched()
+    for (const file of files) {
+      const path = join(server.config.root, file)
+      expect(watched[dirname(path)], file).toContain(basename(path))
+    }
+  })
+}
+
 it('publishes only changed data and reloads when the generated import map changes', async () => {
   const { root, config, put } = await fixture()
   const server = await createServer({
@@ -75,6 +87,7 @@ it('publishes only changed data and reloads when the generated import map change
       return (await mod.catalogs.en.nav()).messages.home
     }
     expect(await fetchCatalog()).toBe('Home')
+    await waitForWatchedFiles(server, 'locales/en/nav.json', 'locales/fr/nav.json')
     await put('locales/en/nav.json', { home: 'Inbox' })
     const sent = () => send.mock.calls.map(([payload]) => payload)
     await vi.waitFor(
@@ -127,6 +140,7 @@ it('keeps direct per-message modules visible to the normal Vite watcher', async 
     const url = '/src/i18n.generated/messages/fr/nav.js'
     const get = async () => (await server.ssrLoadModule(url)).home()
     expect(await get()).toBe('Accueil')
+    await waitForWatchedFiles(server, 'locales/fr/nav.json', url)
     await put('locales/fr/nav.json', { home: 'Menu' })
     await vi.waitFor(async () => expect(await get()).toBe('Menu'), { timeout: 5000 })
   } finally {
