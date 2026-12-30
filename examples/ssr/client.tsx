@@ -1,14 +1,12 @@
 import { hydrate, render } from 'fict'
-import { I18nProvider, type CatalogLoader } from '@fictjs/i18n'
+import { I18nProvider } from '@fictjs/i18n'
 import { hydrateI18n } from '@fictjs/i18n/server'
-import { readCatalog } from '@fictjs/i18n/core'
+import { createHttpLoader } from '@fictjs/i18n/loader'
 import { App } from './app.js'
 
-const load: CatalogLoader = async ({ locale, signal }) => {
-  const response = await fetch('/locales/' + encodeURIComponent(locale) + '.json', { signal })
-  if (!response.ok) throw Error('Unable to fetch ' + locale)
-  return readCatalog(await response.json())
-}
+const load = createHttpLoader({
+  url: ({ locale }) => '/locales/' + encodeURIComponent(locale) + '.json',
+})
 const i18n = hydrateI18n(document.querySelector('#locale')!.textContent, {
   catalogs: Object.fromEntries(
     ['en', 'zh-CN', 'ar', 'az-Arab'].map((tag) => [tag, { common: load }]),
