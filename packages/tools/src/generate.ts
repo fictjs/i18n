@@ -1,0 +1,143 @@
+import {
+  CATALOG_FORMAT,
+  directionOf,
+  fallbackChain,
+  readCatalog,
+  type CompiledCatalog,
+  type Message,
+} from '@fictjs/i18n/core'
+import { readProject, type Project } from './catalogs.js'
+import { loadConfig, type ProjectOptions } from './config.js'
+import { scanProject, type Usage } from './extract.js'
+import { writeArtifacts, type Artifacts } from './output.js'
+import { buildLocales, generateTypes } from './types.js'
+
+export interface BuildOptions extends ProjectOptions {
+  /** Emit declarations without touching existing runtime artifacts. */
+  typesOnly?: boolean
+  /** Inspect artifacts and diagnostics without writing anything. */
+  dryRun?: boolean
+}
+export type OutputCatalogs = Map<string, Map<string, CompiledCatalog>>
+
+export async function inspectProject(options: ProjectOptions = {}) {
+  const { config, file } = await loadConfig(options)
+  const project = await readProject(config)
+  const usage = await scanProject(project)
+  return { file, project, usage }
+}
+
+export function toCatalogs(project: Project, usage: Usage): OutputCatalogs {
+  const { config } = project
+  const single = config.compiler.mode === 'static'
+  const order = single
+    ? fallbackChain(config.compiler.locale!, config.fallbackLocale)
+    : config.locales
+  const covered = new Map<string, Set<string>>()
+  const output: OutputCatalogs = new Map()
+  for (const locale of order) {
+    const group = new Map<string, CompiledCatalog>()
+    for (const catalog of project.catalogs) {
+      if (catalog.locale !== locale) continue
+      const ns = catalog.namespace
+      const previous = covered.get(ns) ?? new Set<string>()
+      const messages: Record<string, Message> = Object.create(null)
+      for (const [key, entry] of catalog.entries) {
+        if (config.compiler.treeShaking && !usage.used.get(ns)?.has(key)) continue
+        if (single && previous.has(key)) continue
+        messages[key] = entry.message
+        previous.add(key)
+      }
+      if (!single || !covered.has(ns) || Object.keys(messages).length)
+        group.set(ns, readCatalog({ format: CATALOG_FORMAT, messages }))
+      covered.set(ns, previous)
+    }
+    if (group.size) output.set(locale, group)
+  }
+  return output
+}
+
+export function literal(value: unknown) {
+  const text = JSON.stringify(value)
+  // An own "__proto__" key is data in JSON and a prototype setter in a JS literal.
+  return text.includes('"__proto__":') ? 'JSON.parse(' + JSON.stringify(text) + ')' : text
+}
+
+export function generateCatalogs(project: Project, output: OutputCatalogs, files: Artifacts) {
+  const { config } = project
+  const single = config.compiler.mode === 'static'
+  const locales = buildLocales(config)
+  const directions = Object.fromEntries(
+    locales.map((tag) => [tag, config.directions?.[tag] ?? directionOf(tag)]),
+  )
+  const bundles = new Map<string, string>()
+  for (const [name, members] of Object.entries(config.bundles ?? {}))
+    for (const ns of members) bundles.set(ns, 'bundle-' + name)
+  const all = new Map<string, Set<string>>()
+  for (const catalogs of output.values()) {
+    for (const [ns, catalog] of catalogs) {
+      const keys = all.get(ns) ?? new Set()
+      for (const key of Object.keys(catalog.messages)) keys.add(key)
+      all.set(ns, keys)
+    }
+  }
+  const data: string[] = []
+  for (const [locale, catalogs] of output) {
+    const namespaces: string[] = []
+    const chunks = new Map<string, Record<string, CompiledCatalog>>()
+    for (const [ns, catalog] of catalogs) {
+      if (config.compiler.emitJson)
+        files.set('data/' + locale + '/' + ns + '.json', JSON.stringify(catalog) + '\n')
+      if (single) {
+        namespaces.push(literal(ns) + ':' + literal(catalog))
+        continue
+      }
+      const chunk = 'chunks/' + locale + '/' + (bundles.get(ns) ?? 'ns-' + ns) + '.js'
+      const entries = chunks.get(chunk) ?? Object.create(null)
+      entries[ns] = catalog
+      chunks.set(chunk, entries)
+      const load =
+        '()=>import(' + literal('./' + chunk) + ').then(m=>m.default[' + literal(ns) + '])'
+      const complete = Object.keys(catalog.messages).length === all.get(ns)!.size
+      namespaces.push(
+        literal(ns) +
+          ':' +
+          (complete ? '/* @__PURE__ */Object.assign(' + load + ',{complete:true})' : load),
+      )
+    }
+    for (const [path, dict] of chunks) files.set(path, 'export default ' + literal(dict) + '\n')
+    data.push(literal(locale) + ':{' + namespaces.join(',') + '}')
+  }
+  files.set(
+    'catalogs.js',
+    [
+      'export const locales = ' + literal(locales),
+      'export const directions = ' + literal(directions),
+      'export const sourceLocale = ' + literal(config.sourceLocale),
+      'export const defaultNamespace = ' + literal(config.defaultNamespace),
+      'export const catalogs = {' + data.join(',') + '}',
+      'export const options = {locales,directions,defaultNamespace,catalogs,fallbackLocale:' +
+        literal(config.fallbackLocale) +
+        (config.formats ? ',formats:' + literal(config.formats) : '') +
+        '}',
+      'export default catalogs',
+      '',
+    ].join('\n'),
+  )
+}
+
+export async function compileProject(options: BuildOptions = {}) {
+  const inspection = await inspectProject(options)
+  const { project, usage } = inspection
+  const ok = !project.diagnostics.some((issue) => issue.level === 'error')
+  const files: Artifacts = ok ? generateTypes(project) : new Map()
+  const catalogs =
+    ok && !options.typesOnly ? toCatalogs(project, usage) : (new Map() as OutputCatalogs)
+  if (ok && !options.typesOnly) generateCatalogs(project, catalogs, files)
+  const changes =
+    ok && !options.dryRun
+      ? await writeArtifacts(project.config, files, options.typesOnly)
+      : { written: [], removed: [] }
+  return { ...inspection, ok, files, catalogs, ...changes }
+}
+export type BuildResult = Awaited<ReturnType<typeof compileProject>>

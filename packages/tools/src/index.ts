@@ -27,3 +27,10 @@ export {
 } from './catalogs.js'
 export { extractSource, analyzeUsage, scanProject, type Usage, type Reference } from './extract.js'
 export { generateTypes } from './types.js'
+export {
+  compileProject,
+  inspectProject,
+  type BuildOptions,
+  type BuildResult,
+  type OutputCatalogs,
+} from './generate.js'

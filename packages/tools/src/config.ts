@@ -28,6 +28,7 @@ export interface Config {
     locale?: string
     treeShaking?: boolean
     ignoreTag?: boolean
+    emitJson?: boolean
   }
   validation?: {
     missingKeys?: Level
