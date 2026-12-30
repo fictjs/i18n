@@ -14,7 +14,7 @@
     "format:check": "prettier --check .",
     "test": "pnpm build && vitest run",
     "coverage": "vitest run --coverage",
-    "check": "pnpm build && pnpm typecheck && pnpm test:types && pnpm test:runtime && pnpm lint && pnpm format:check && vitest run",
+    "check": "pnpm build && pnpm typecheck && pnpm test:types && pnpm test:runtime && pnpm test:release && pnpm lint && pnpm format:check && vitest run",
     "test:types": "tsc -p test-dts",
     "test:types:ts53": "pnpm --package=typescript@5.3.3 dlx tsc -p test-dts --noEmit",
     "test:runtime": "node scripts/runtime.mjs",
@@ -27,6 +27,8 @@
     "example:kit": "pnpm --dir examples/kit dev",
     "size": "node scripts/size.mjs",
     "test:pack": "node scripts/packed.mjs",
+    "test:release": "node --test test/release.test.mjs",
+    "release:pack": "node scripts/release.mjs",
     "bench": "node scripts/bench.mjs",
     "bench:rebuild": "node scripts/rebuild.mjs",
     "bench:scale": "node scripts/scale.mjs"
