@@ -19,6 +19,8 @@ export interface BuildOptions extends ProjectOptions {
   typesOnly?: boolean
   /** Inspect artifacts and diagnostics without writing anything. */
   dryRun?: boolean
+  /** Treat warnings as build failures before writing any files. */
+  strict?: boolean
 }
 export type OutputCatalogs = Map<string, Map<string, CompiledCatalog>>
 
@@ -125,7 +127,7 @@ export function generateCatalogs(project: Project, output: OutputCatalogs, files
 export async function compileProject(options: BuildOptions = {}) {
   const inspection = await inspectProject(options)
   const { project, usage } = inspection
-  const ok = !project.diagnostics.some((issue) => issue.level === 'error')
+  const ok = !project.diagnostics.some((issue) => issue.level === 'error' || options.strict)
   const files: Artifacts = ok ? generateTypes(project) : new Map()
   const catalogs =
     ok && !options.typesOnly ? toCatalogs(project, usage) : (new Map() as OutputCatalogs)
