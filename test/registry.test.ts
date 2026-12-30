@@ -81,3 +81,24 @@ it('retries failures and only evicts unpinned dynamic resources', async () => {
   expect(registry.read('en', 'c')).toBeDefined()
   await expect(load(['b', 'unknown'])).rejects.toThrow(/No catalog/)
 })
+
+it('stops fallback I/O at the first complete dictionary including already committed catalogs', async () => {
+  const fallback = vi.fn(() => ({ a: 'a', b: 'b' }))
+  const complete = Object.assign(
+    vi.fn(() => ({ a: 'A', b: 'B' })),
+    { complete: true },
+  )
+  const registry = new CatalogRegistry({
+    en: { nav: fallback },
+    fr: { nav: complete },
+    'fr-CA': { nav: () => ({ a: 'CA' }) },
+  })
+  const prepare = () =>
+    registry.prepare(['fr-CA', 'fr', 'en'], ['nav'], new AbortController().signal)
+  registry.commit(await prepare())
+  registry.commit(await prepare())
+  expect(complete).toHaveBeenCalledOnce()
+  expect(fallback).not.toHaveBeenCalled()
+  expect(registry.read('fr-CA', 'nav')?.messages.a).toBe('CA')
+  expect(registry.read('fr', 'nav')?.messages.b).toBe('B')
+})

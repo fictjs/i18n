@@ -8,9 +8,11 @@ export interface LoadContext {
   namespace: string
   signal: AbortSignal
 }
-export type CatalogLoader = (
-  context: LoadContext,
-) => CatalogInput | PromiseLike<CatalogInput | { default: CatalogInput }>
+export interface CatalogLoader {
+  (context: LoadContext): CatalogInput | PromiseLike<CatalogInput | { default: CatalogInput }>
+  /** Generated only when this locale covers every known key in the namespace. */
+  readonly complete?: boolean
+}
 export type CatalogSource = CatalogInput | CatalogLoader
 export type Catalogs = Readonly<Record<string, Readonly<Record<string, CatalogSource>>>>
 export type LoadedCatalogs = Record<string, Record<string, CompiledCatalog>>
@@ -153,9 +155,11 @@ export class CatalogRegistry {
         for (const locale of chain) {
           const cell = this.cell(locale, namespace)
           const current = untrack(cell.content)
+          const complete = typeof cell.source === 'function' && cell.source.complete
           if (current) {
             jobs.push(Promise.resolve({ cell, revision: cell.revision, catalog: current }))
             found = true
+            if (complete) break
             continue
           }
           if (!cell.source) continue
@@ -164,6 +168,7 @@ export class CatalogRegistry {
           const flight = this.acquire(cell, cell.source)
           leases.set(cell, flight)
           jobs.push(flight.result.then((catalog) => ({ cell, catalog, revision })))
+          if (complete) break
         }
         if (!found) throw new Error('No catalog for ' + namespace + ' in ' + chain.join(', '))
       }
