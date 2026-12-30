@@ -6,6 +6,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { readRelease, validateVersion } from './release.mjs'
 
 const registry = 'https://registry.npmjs.org/'
+const pollIntervalMs = 15_000
+const verificationWaitMs = 10 * 60_000
 
 // Compare validated SemVer identifiers without installing dependencies in the OIDC job.
 export function newer(a, b) {
@@ -97,12 +99,17 @@ export async function publishRelease(release, { dryRun, get, publish, wait, log 
   for (const archive of pending) {
     await publish(archive.file, tag, dryRun)
     if (dryRun) continue
-    // Wait for registry propagation before publishing anything that depends on this package.
-    for (let attempt = 0; ; attempt++) {
+    // npm can accept a publish and process it for minutes before it appears on the registry.
+    for (let waited = 0; ; waited += pollIntervalMs) {
       const data = await get(archive.name)
       if (data && inspect(archive, release, data)) break
-      if (attempt === 12) throw new Error('Timed out verifying ' + archive.name + '@' + version)
-      await wait(5000)
+      if (waited >= verificationWaitMs) {
+        throw new Error(
+          `Timed out verifying ${archive.name}@${version}. Check npm visibility before re-running failed jobs.`,
+        )
+      }
+      if (waited % 60_000 === 0) log?.('Waiting for npm to list', archive.name, version, tag)
+      await wait(pollIntervalMs)
     }
     log?.('Verified on npm', archive.name, version, tag)
   }

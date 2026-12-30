@@ -220,10 +220,41 @@ test('verify registry visibility and integrity in dependency order', async () =>
   ])
 })
 
+test('wait for several minutes of npm processing separately for each package', async () => {
+  const processingTime = 6 * 60_000
+  let elapsed = 0
+  const npm = registry((name) => {
+    const archive = name === runtime.name ? runtime : tools
+    const published = npm.writes.find((write) => write.file === archive.file)
+    if (!published || elapsed - published.at < processingTime) return registered
+    return metadata(archive)
+  })
+  npm.publish = (file) => npm.writes.push({ file, at: elapsed })
+  npm.wait = (ms) => {
+    elapsed += ms
+  }
+  await publishRelease(release, npm)
+  assert.deepEqual(
+    npm.writes.map((write) => write.file),
+    [runtime.file, tools.file],
+  )
+  assert.ok(npm.writes[1].at >= processingTime)
+  assert.ok(elapsed - npm.writes[1].at >= processingTime)
+})
+
 test('never publish dependent tools if the runtime is unavailable or corrupted', async () => {
   for (const data of [registered, metadata(tools)]) {
     const npm = registry(() => (npm.writes.length ? data : registered))
-    await assert.rejects(publishRelease(release, npm), /Timed out|Different tarball/)
+    let elapsed = 0
+    npm.wait = (ms) => {
+      elapsed += ms
+    }
+    const unavailable = data === registered
+    await assert.rejects(
+      publishRelease(release, npm),
+      unavailable ? /Timed out/ : /Different tarball/,
+    )
+    assert.equal(elapsed, unavailable ? 10 * 60_000 : 0)
     assert.deepEqual(
       npm.writes.map((w) => w.file),
       [runtime.file],
