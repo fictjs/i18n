@@ -1,5 +1,5 @@
-import { createMemo, onMount, onDestroy, untrack, type FictNode } from '@fictjs/runtime'
-import { reactive } from '@fictjs/runtime/advanced'
+import { createEffect, onMount, onDestroy, untrack, type FictNode } from '@fictjs/runtime'
+import { reactive, createSignal } from '@fictjs/runtime/advanced'
 import { jsx } from '@fictjs/runtime/jsx-runtime'
 import { I18nProvider } from './hooks.js'
 import {
@@ -42,24 +42,23 @@ export interface RouteI18nProviderProps {
 
 /** Route data can change without remounting the route component. */
 export function RouteI18nProvider(props: RouteI18nProviderProps): FictNode {
-  let current: ReturnType<typeof hydrateI18n> | undefined
+  const get = createSignal<ReturnType<typeof hydrateI18n> | undefined>(undefined)
   let mounted = false
-  const get = createMemo(() => {
+  createEffect(() => {
     const state = props.snapshot
     const options = props.options
-    if (!state) return current
+    if (!state) return
     const next = untrack(() => hydrateI18n(state, options))
     if (mounted) next.finishHydration()
-    const previous = current
-    current = next
+    const previous = untrack(() => get())
+    get(next)
     previous?.dispose()
-    return next
   })
   onMount(() => {
     mounted = true
-    current?.finishHydration()
+    get()?.finishHydration()
   })
-  onDestroy(() => current?.dispose())
+  onDestroy(() => get()?.dispose())
   const provider = jsx(I18nProvider, {
     get value() {
       return get()!
