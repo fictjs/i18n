@@ -159,12 +159,16 @@ const registered = metadata(null, '0.0.0-stage')
 
 function registry(get) {
   const writes = []
+  let elapsed = 0
   return {
     writes,
     dryRun: false,
     get,
     publish: (file, tag, dryRun) => writes.push({ file, tag, dryRun }),
-    wait: () => {},
+    now: () => elapsed,
+    wait: (ms) => {
+      elapsed += ms
+    },
   }
 }
 
@@ -174,7 +178,7 @@ test('preflight stops before publishing the runtime on any tools conflict', asyn
     [metadata(runtime), /Different tarball/],
     [metadata(tools, '0.0.1'), /expected latest/],
     [metadata(null, '0.2.0'), /Refusing/],
-    [new Error('HTTP 503'), /HTTP 503/],
+    [Object.assign(new Error('HTTP 503'), { status: 503 }), /HTTP 503/],
   ]) {
     const npm = registry((name) => {
       if (name === runtime.name) return registered
@@ -183,6 +187,7 @@ test('preflight stops before publishing the runtime on any tools conflict', asyn
     })
     await assert.rejects(publishRelease(release, npm), problem)
     assert.deepEqual(npm.writes, [])
+    assert.equal(npm.now(), 0)
   }
 })
 
@@ -221,40 +226,76 @@ test('verify registry visibility and integrity in dependency order', async () =>
 })
 
 test('wait for several minutes of npm processing separately for each package', async () => {
-  const processingTime = 6 * 60_000
-  let elapsed = 0
+  const processingTime = 15 * 60_000
   const npm = registry((name) => {
     const archive = name === runtime.name ? runtime : tools
     const published = npm.writes.find((write) => write.file === archive.file)
-    if (!published || elapsed - published.at < processingTime) return registered
+    if (!published || npm.now() - published.at < processingTime) return registered
     return metadata(archive)
   })
-  npm.publish = (file) => npm.writes.push({ file, at: elapsed })
-  npm.wait = (ms) => {
-    elapsed += ms
-  }
+  npm.publish = (file) => npm.writes.push({ file, at: npm.now() })
   await publishRelease(release, npm)
   assert.deepEqual(
     npm.writes.map((write) => write.file),
     [runtime.file, tools.file],
   )
   assert.ok(npm.writes[1].at >= processingTime)
-  assert.ok(elapsed - npm.writes[1].at >= processingTime)
+  assert.ok(npm.now() - npm.writes[1].at >= processingTime)
+})
+
+test('retry only transient registry reads after a publish without resubmitting', async () => {
+  const errors = [
+    new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }),
+    new DOMException('Request timed out', 'TimeoutError'),
+    Object.assign(new Error('HTTP 429'), { status: 429 }),
+    Object.assign(new Error('HTTP 503'), { status: 503 }),
+  ]
+  const npm = registry((name) => {
+    if (!npm.writes.length) return registered
+    if (errors.length) throw errors.shift()
+    return metadata(name === runtime.name ? runtime : tools)
+  })
+  await publishRelease(release, npm)
+  assert.equal(errors.length, 0)
+  assert.ok(npm.now() > 0)
+  assert.deepEqual(
+    npm.writes.map((w) => w.file),
+    [runtime.file, tools.file],
+  )
+})
+
+test('include network time and persistent read failures in the verification deadline', async () => {
+  const npm = registry((name, timeout) => {
+    if (!npm.writes.length) return registered
+    assert.equal(name, runtime.name)
+    assert.ok(timeout > 0 && timeout <= 15_000)
+    npm.wait(Math.min(11_000, timeout))
+    throw new DOMException('Request timed out', 'TimeoutError')
+  })
+  await assert.rejects(publishRelease(release, npm), /Timed out verifying/)
+  assert.equal(npm.now(), 20 * 60_000)
+  assert.equal(npm.writes.length, 1)
+})
+
+test('stop immediately on a permanent registry error after a publish', async () => {
+  const npm = registry(() => {
+    if (!npm.writes.length) return registered
+    throw Object.assign(new Error('HTTP 403'), { status: 403 })
+  })
+  await assert.rejects(publishRelease(release, npm), /HTTP 403/)
+  assert.equal(npm.now(), 0)
+  assert.equal(npm.writes.length, 1)
 })
 
 test('never publish dependent tools if the runtime is unavailable or corrupted', async () => {
   for (const data of [registered, metadata(tools)]) {
     const npm = registry(() => (npm.writes.length ? data : registered))
-    let elapsed = 0
-    npm.wait = (ms) => {
-      elapsed += ms
-    }
     const unavailable = data === registered
     await assert.rejects(
       publishRelease(release, npm),
       unavailable ? /Timed out/ : /Different tarball/,
     )
-    assert.equal(elapsed, unavailable ? 10 * 60_000 : 0)
+    assert.equal(npm.now(), unavailable ? 20 * 60_000 : 0)
     assert.deepEqual(
       npm.writes.map((w) => w.file),
       [runtime.file],

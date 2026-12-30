@@ -6,8 +6,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { readRelease, validateVersion } from './release.mjs'
 
 const registry = 'https://registry.npmjs.org/'
+const requestTimeoutMs = 15_000
 const pollIntervalMs = 15_000
-const verificationWaitMs = 10 * 60_000
+const verificationTimeoutMs = 20 * 60_000
 
 // Compare validated SemVer identifiers without installing dependencies in the OIDC job.
 export function newer(a, b) {
@@ -42,15 +43,17 @@ export function verifyPublisher({ version, digest }, env) {
   assert.ok(!env.NODE_AUTH_TOKEN && !env.NPM_TOKEN && !env.NPM_ID_TOKEN, 'Use GitHub OIDC only')
 }
 
-async function lookup(name) {
+async function lookup(name, timeoutMs = requestTimeoutMs) {
   const response = await fetch(new URL(name.replace('/', '%2f'), registry), {
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: 'no-store',
     redirect: 'error',
   })
   if (response.status === 404) return null
-  if (!response.ok)
-    throw new Error('Cannot check ' + name + ' on npm (HTTP ' + response.status + ')')
+  if (!response.ok) {
+    const error = new Error('Cannot check ' + name + ' on npm (HTTP ' + response.status + ')')
+    throw Object.assign(error, { status: response.status })
+  }
   const data = await response.json()
   assert.equal(data.name, name)
   return data
@@ -73,7 +76,53 @@ function inspect({ name, integrity }, { version, tag }, data) {
   return current === version
 }
 
-export async function publishRelease(release, { dryRun, get, publish, wait, log }) {
+function retryableRead(error) {
+  return (
+    error.name === 'TimeoutError' ||
+    (error instanceof TypeError && error.message === 'fetch failed') ||
+    error.status === 408 ||
+    error.status === 429 ||
+    (error.status >= 500 && error.status < 600)
+  )
+}
+
+// npm can accept a publish and process it for minutes before it appears on the registry.
+// Retry only verification reads. Preflight, publish and integrity errors always stop the job.
+async function verifyOnRegistry(
+  archive,
+  release,
+  { get, wait, log, now = () => performance.now() },
+) {
+  const { name } = archive
+  const { version, tag } = release
+  const deadline = now() + verificationTimeoutMs
+  let nextNotice = 0
+  let time = now()
+  while (time < deadline) {
+    let data
+    try {
+      data = await get(name, Math.min(requestTimeoutMs, Math.ceil(deadline - time)))
+    } catch (error) {
+      if (!retryableRead(error)) throw error
+      log?.('Temporary npm read error for', name, error.message)
+    }
+    if (data && inspect(archive, release, data)) return
+    time = now()
+    if (time >= deadline) break
+    if (time >= nextNotice) {
+      log?.('Waiting for npm to list', name, version, tag)
+      nextNotice = time + 60_000
+    }
+    await wait(Math.min(pollIntervalMs, deadline - time))
+    time = now()
+  }
+  throw new Error(
+    `Timed out verifying ${name}@${version}. Check npm visibility before re-running failed jobs.`,
+  )
+}
+
+export async function publishRelease(release, npm) {
+  const { dryRun, get, publish, log } = npm
   const { version, tag, archives } = release
   const pending = []
   // Check both packages before the first write. A rerun can resume a partial release.
@@ -99,18 +148,7 @@ export async function publishRelease(release, { dryRun, get, publish, wait, log 
   for (const archive of pending) {
     await publish(archive.file, tag, dryRun)
     if (dryRun) continue
-    // npm can accept a publish and process it for minutes before it appears on the registry.
-    for (let waited = 0; ; waited += pollIntervalMs) {
-      const data = await get(archive.name)
-      if (data && inspect(archive, release, data)) break
-      if (waited >= verificationWaitMs) {
-        throw new Error(
-          `Timed out verifying ${archive.name}@${version}. Check npm visibility before re-running failed jobs.`,
-        )
-      }
-      if (waited % 60_000 === 0) log?.('Waiting for npm to list', archive.name, version, tag)
-      await wait(pollIntervalMs)
-    }
+    await verifyOnRegistry(archive, release, npm)
     log?.('Verified on npm', archive.name, version, tag)
   }
 }
