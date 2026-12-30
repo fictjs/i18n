@@ -29,24 +29,49 @@ try {
     'package.json',
     JSON.stringify({ name: 'packed-consumer', private: true, type: 'module' }),
   )
-  run('npm', [
-    'install',
-    '--strict-peer-deps',
-    '--ignore-scripts',
-    '--no-fund',
-    '--no-audit',
-    '--prefer-offline',
-    '--fetch-retries=2',
-    ...tarballs.map((file) => './' + file),
+  const install = (...dependencies) =>
+    run('npm', [
+      'install',
+      '--strict-peer-deps',
+      '--ignore-scripts',
+      '--no-fund',
+      '--no-audit',
+      '--prefer-offline',
+      '--fetch-retries=2',
+      ...dependencies,
+    ])
+  install(...tarballs.map((file) => './' + file), '@fictjs/runtime@0.40.0')
+  for (const name of ['vite', 'fict'])
+    await assert.rejects(access(join(root, 'node_modules', name)), { code: 'ENOENT' })
+  const starter = join(root, 'starter')
+  bin('fict-i18n', 'init', '--root', starter)
+  bin('fict-i18n', 'compile', '--root', starter)
+  await write(
+    'starter/standalone.mjs',
+    `
+import assert from 'node:assert/strict'
+import { createI18n } from '@fictjs/i18n'
+import { options } from './src/i18n.generated/catalogs.js'
+const app = createI18n({ ...options, locale: 'en' })
+await app.load(['common'])
+const t = app.getTranslator()
+assert.equal(t('items', { count: 1 }), '1 item')
+await app.setLocale('zh-CN')
+assert.equal(t('items', { count: 2 }), '共 2 项')
+app.dispose()
+`,
+  )
+  run(process.execPath, ['starter/standalone.mjs'])
+  console.log('Standalone CLI and generated translations passed without Vite')
+  install(
     'fict@0.40.0',
-    '@fictjs/runtime@0.40.0',
     '@fictjs/vite-plugin@0.40.0',
     '@fictjs/compiler@0.40.0',
     '@fictjs/ssr@0.40.0',
     'vite@' + vite,
     'typescript@' + ts,
     '@types/node@22.20.8',
-  ])
+  )
   const runtimePaths = execFileSync('npm', ['ls', '--all', '--parseable', '@fictjs/runtime'], {
     cwd: root,
     env,
@@ -142,9 +167,6 @@ ssr.createServerI18n({locale:'en'}).dispose()
     }
     const start = await snippets('README.md')
     assert.deepEqual(await snippets('README.zh-CN.md'), start)
-    const starter = join(root, 'starter')
-    bin('fict-i18n', 'init', '--root', starter)
-    bin('fict-i18n', 'compile', '--root', starter)
     await cp(join(root, 'tsconfig.json'), join(starter, 'tsconfig.json'))
     await write(
       'starter/index.html',
