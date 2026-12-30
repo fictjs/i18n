@@ -9,7 +9,7 @@ pnpm coverage
 pnpm size
 ```
 
-`pnpm check` builds both packages, checks implementation and consumer types, smoke-tests the runtime, runs ESLint and Prettier, then runs Vitest. Build before running individual scripts so that the package exports and Fict metadata exist. Run `pnpm test:types:ts53` to check the runtime declarations with TypeScript 5.3.3 in addition to the workspace compiler. `pnpm test` rebuilds before Vitest. Coverage resolves public imports to source and runs separate project and runtime thresholds. Use `pnpm format` to format changes.
+`pnpm check` builds both packages, checks implementation and consumer types, smoke-tests the runtime, tests release safeguards, runs ESLint and Prettier, then runs Vitest. Build before running individual scripts so that the package exports and Fict metadata exist. Run `pnpm test:types:ts53` to check the runtime declarations with TypeScript 5.3.3 in addition to the workspace compiler. `pnpm test` rebuilds before Vitest. Coverage resolves public imports to source and runs separate project and runtime thresholds. Use `pnpm format` to format changes.
 
 ## Layout
 
@@ -40,9 +40,8 @@ Run these commands from a built checkout. Use pnpm to pack the tools workspace d
 
 ```sh
 pnpm build
-mkdir -p .cache/releases
-pnpm --dir packages/i18n pack --pack-destination "$PWD/.cache/releases"
-pnpm --dir packages/tools pack --pack-destination "$PWD/.cache/releases"
+archives=$(mktemp -d)
+pnpm release:pack "$archives"
 ```
 
 Install the two tarballs together in a disposable Fict 0.40 project. Adjust the directory and file versions to your checkout.
@@ -53,6 +52,8 @@ npm ls @fictjs/runtime
 npx --no-install fict-i18n --help
 ```
 
-`pnpm test:pack` automates the external install, confirms one Fict runtime, checks package files, matches ESM and CommonJS exports, compiles consumer types and exercises real applications. Keep the two quick-start examples in the English and Chinese READMEs synchronized. The consumer test reads their Vite config and TSX directly.
+`pnpm test:pack "$archives"` tests the prepared files. Omit the directory to pack fresh copies. The test automates the external install, confirms one Fict runtime, checks package files, matches ESM and CommonJS exports, compiles consumer types and exercises real applications. Keep the two quick-start examples in the English and Chinese READMEs synchronized. The consumer test reads their Vite config and TSX directly.
 
-When preparing a release, verify version compatibility, peer ranges, package contents, license, metadata and tarball behavior. The tooling depends on the matching runtime range. Make the runtime version available first. This project's CI only verifies changes and performs no publication.
+## Publishing
+
+Follow the [npm release guide](docs/publishing.md) for first-time registration, Trusted Publisher settings, previews and recovery. The **Publish to npm** workflow performs a dry run when started manually. Publishing a GitHub Release triggers publication of the runtime and then the tools.
