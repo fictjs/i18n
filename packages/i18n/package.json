@@ -60,10 +60,16 @@
   "fict": {
     "metadata": "./dist/index.fict.meta.json",
     "exportsV2": {
-      ".": "./dist/index.fict.meta.v2.json"
+      ".": "./dist/index.fict.meta.v2.json",
+      "./format": "./dist/format.fict.meta.v2.json"
     },
     "exportsV3": {
-      ".": "./dist/index.fict.meta.v3.json"
+      ".": "./dist/index.fict.meta.v3.json",
+      "./format": "./dist/format.fict.meta.v3.json"
+    },
+    "exports": {
+      ".": "./dist/index.fict.meta.json",
+      "./format": "./dist/format.fict.meta.json"
     }
   }
 }

@@ -1,0 +1,18 @@
+{
+  "useFormatter": {
+    "objectProps": {
+      "number": "reader",
+      "currency": "reader",
+      "percent": "reader",
+      "dateTime": "reader",
+      "plural": "reader",
+      "relativeTime": "reader",
+      "displayName": "reader",
+      "list": "reader",
+      "compare": "reader"
+    }
+  },
+  "useNow": {
+    "directAccessor": "reader"
+  }
+}

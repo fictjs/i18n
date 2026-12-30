@@ -66,3 +66,4 @@ export function createFormatter(tag: string, options: FormatterOptions = {}) {
   }
 }
 export type Formatter = ReturnType<typeof createFormatter>
+export { useNow, useFormatter } from './format-hooks.js'

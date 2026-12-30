@@ -15,6 +15,7 @@ for (const name of ['i18n', 'tools']) {
   })
   if (name !== 'i18n') continue
   emitMetadata(dir, 'index', 'hooks')
+  emitMetadata(dir, 'format', 'format-hooks')
 
   // Mirror the ESM module graph so every entry shares one context per format.
   for (const file of readdirSync(dist, { recursive: true })) {
