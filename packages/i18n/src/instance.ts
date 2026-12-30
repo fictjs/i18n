@@ -95,6 +95,10 @@ export function createI18n(options: I18nOptions) {
   if (!Number.isFinite(now)) throw new RangeError('Invalid initial time')
   const used = new Set<string>()
   const active = new Set<string>()
+  const loading = new Map<string, number>()
+  function requiredNamespaces() {
+    return new Set([...active, ...loading.keys()])
+  }
   let transition: AbortController | undefined
   let closed = false
 
@@ -172,14 +176,24 @@ export function createI18n(options: I18nOptions) {
   ) {
     const signal = load.signal ?? new AbortController().signal
     const chain = chains.get(supported(tag))!
-    const changes = await registry.prepare(chain, names, signal)
-    signal.throwIfAborted()
-    assertOpen()
-    batch(() => {
-      registry.commit(changes)
-      if (isActive && untrack(activeLocale) === tag) for (const name of names) active.add(name)
-      evict()
-    })
+    const requested = new Set(isActive ? names : [])
+    for (const name of requested) loading.set(name, (loading.get(name) ?? 0) + 1)
+    try {
+      const changes = await registry.prepare(chain, names, signal)
+      signal.throwIfAborted()
+      assertOpen()
+      batch(() => {
+        registry.commit(changes)
+        if (isActive && untrack(activeLocale) === tag) for (const name of names) active.add(name)
+        evict()
+      })
+    } finally {
+      for (const name of requested) {
+        const count = loading.get(name) ?? 0
+        if (count <= 1) loading.delete(name)
+        else loading.set(name, count - 1)
+      }
+    }
   }
 
   async function setLocale(tag: string, settings: SwitchOptions = {}): Promise<boolean> {
@@ -192,17 +206,19 @@ export function createI18n(options: I18nOptions) {
     const previous = transition
     transition = controller
     previous?.abort()
-    pending(true)
     try {
-      const required = new Set(settings.namespaces ?? active)
+      pending(true)
+      const required = settings.namespaces ? new Set(settings.namespaces) : requiredNamespaces()
       const chain = chains.get(next)!
       // A new component can become active while a language request is in flight.
       const changes = await registry.prepare(chain, [...required], controller.signal)
       for (;;) {
         if (transition !== controller) return false
         controller.signal.throwIfAborted()
-        if (!settings.namespaces && [...active].some((name) => !required.has(name))) {
-          const extra = [...active].filter((name) => !required.has(name))
+        const extra = settings.namespaces
+          ? []
+          : [...requiredNamespaces()].filter((name) => !required.has(name))
+        if (extra.length) {
           for (const name of extra) required.add(name)
           changes.push(...(await registry.prepare(chain, extra, controller.signal)))
           continue
@@ -220,7 +236,7 @@ export function createI18n(options: I18nOptions) {
         return true
       }
     } catch (error) {
-      if (transition !== controller) return false
+      if (transition !== controller && controller.signal.aborted) return false
       throw error
     } finally {
       external?.removeEventListener('abort', abort)
@@ -259,10 +275,16 @@ export function createI18n(options: I18nOptions) {
     rich,
     getLocaleChain: () => [...chains.get(activeLocale())!],
     has(namespace: string, key: string) {
+      assertOpen()
       used.add(namespace)
-      return chains
-        .get(activeLocale())!
-        .some((tag) => registry.read(tag, namespace)?.messages[key] !== undefined)
+      for (const tag of chains.get(activeLocale())!) {
+        const catalog = registry.read(tag, namespace)
+        if (catalog) {
+          active.add(namespace)
+          if (catalog.messages[key] !== undefined) return true
+        }
+      }
+      return false
     },
     getTranslator:
       (namespace = defaultNamespace) =>
@@ -290,6 +312,7 @@ export function createI18n(options: I18nOptions) {
       registry.dispose()
       used.clear()
       active.clear()
+      loading.clear()
       formatters.clear()
       if (!options.cache) cache.clear()
       pending(false)

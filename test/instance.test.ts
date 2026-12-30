@@ -184,3 +184,52 @@ it('commits live updates as a checked group and releases the subscription once',
   push([update])
   expect(stop).toHaveBeenCalledOnce()
 })
+
+it('carries namespaces read only through has() into the next language', async () => {
+  const app = createI18n({
+    locale: 'en',
+    messages: { en: { visible: 'yes' } },
+    catalogs: { fr: { common: () => ({ visible: 'oui' }) } },
+  })
+  expect(app.has('common', 'visible')).toBe(true)
+  await app.setLocale('fr')
+  expect(app.has('common', 'visible')).toBe(true)
+  expect(app.isLoaded('fr', 'common')).toBe(true)
+})
+it('includes concurrent load requests in a switch without promoting speculative preloads', async () => {
+  let finish!: (v: { key: string }) => void
+  let release!: (v: { key: string }) => void
+  const next = vi.fn(() => ({ key: 'neue Seite' }))
+  const app = createI18n({
+    locale: 'en',
+    catalogs: {
+      en: {
+        common: { key: 'before' },
+        page: () =>
+          new Promise((r) => {
+            finish = r
+          }),
+      },
+      de: {
+        common: () =>
+          new Promise((r) => {
+            release = r
+          }),
+        page: next,
+      },
+      fr: { extra: () => ({ key: 'outside' }) },
+    },
+  })
+  await app.load(['common'])
+  await app.preload('fr', ['extra'])
+  const pending = app.setLocale('de')
+  const load = app.load(['page'])
+  await Promise.resolve()
+  release({ key: 'Hallo' })
+  expect(await pending).toBe(true)
+  expect(app.translate('page', 'key')).toBe('neue Seite')
+  expect(next).toHaveBeenCalledOnce()
+  finish({ key: 'old page' })
+  await load
+  expect(app.translate('page', 'key')).toBe('neue Seite')
+})
