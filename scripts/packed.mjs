@@ -3,8 +3,9 @@ import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { realpath, cp, mkdtemp, readFile, readdir, rm, writeFile, access } from 'node:fs/promises'
+import { realpath, cp, mkdtemp, readFile, rm, writeFile, access } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { readRelease } from './release.mjs'
 
 const root = await realpath(await mkdtemp(join(tmpdir(), 'fict-i18n-consumer-')))
 const vite = process.env.VITE_VERSION ?? '8.4.6'
@@ -21,10 +22,9 @@ const run = (cmd, args, cwd = root) =>
 const write = (file, text) => writeFile(join(root, file), text)
 const bin = (name, ...args) => run(join(root, 'node_modules', '.bin', name), args)
 try {
-  for (const pkg of ['i18n', 'tools'])
-    run('pnpm', ['pack', '--pack-destination', root], resolve('packages', pkg))
-  const tarballs = (await readdir(root)).filter((file) => file.endsWith('.tgz'))
-  assert.equal(tarballs.length, 2)
+  assert.ok(process.argv.length <= 3, 'Usage: pnpm test:pack [release-directory]')
+  const directory = process.argv[2]
+  const { archives } = readRelease(directory ?? root, { pack: directory === undefined })
   await write(
     'package.json',
     JSON.stringify({ name: 'packed-consumer', private: true, type: 'module' }),
@@ -40,7 +40,7 @@ try {
       '--fetch-retries=2',
       ...dependencies,
     ])
-  install(...tarballs.map((file) => './' + file), '@fictjs/runtime@0.40.0')
+  install(...archives.map(({ file }) => file), '@fictjs/runtime@0.40.0')
   for (const name of ['vite', 'fict'])
     await assert.rejects(access(join(root, 'node_modules', name)), { code: 'ENOENT' })
   const starter = join(root, 'starter')
