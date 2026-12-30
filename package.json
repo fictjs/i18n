@@ -27,6 +27,7 @@
     "size": "node scripts/size.mjs",
     "test:pack": "node scripts/packed.mjs",
     "bench": "node scripts/bench.mjs",
+    "bench:rebuild": "node scripts/rebuild.mjs",
     "bench:scale": "node scripts/scale.mjs"
   },
   "devDependencies": {
