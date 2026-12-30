@@ -19,6 +19,7 @@ for (const name of ['i18n', 'tools']) {
   }
   emitMetadata(dir, 'index', 'hooks')
   emitMetadata(dir, 'format', 'format-hooks')
+  emitMetadata(dir, 'lite', 'lite')
 
   // Mirror the ESM module graph so every entry shares one context per format.
   for (const file of readdirSync(dist, { recursive: true })) {

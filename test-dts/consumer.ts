@@ -51,3 +51,17 @@ Trans({ id: 'terms', components: { link: ({ children }) => children } })
 Trans({ id: 'terms', components: {} })
 // @ts-expect-error Unknown rich key
 Trans({ id: 'unknown', components: {} })
+
+import { useDictionary } from '@fictjs/i18n/lite'
+const lite = useDictionary({
+  locale: 'en',
+  messages: { en: { title: 'Hi {name}' }, zh: { title: '你好 {name}' } },
+})
+lite.t('title', { name: 'Sam' })
+lite.setLocale('zh')
+// @ts-expect-error Widget locales come from local messages
+lite.setLocale('fr')
+// @ts-expect-error Required inline value
+lite.t('title')
+// @ts-expect-error Unknown inline key
+lite.t('absent')
