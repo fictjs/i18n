@@ -56,5 +56,14 @@
   },
   "peerDependencies": {
     "@fictjs/runtime": "^0.40.0"
+  },
+  "fict": {
+    "metadata": "./dist/index.fict.meta.json",
+    "exportsV2": {
+      ".": "./dist/index.fict.meta.v2.json"
+    },
+    "exportsV3": {
+      ".": "./dist/index.fict.meta.v3.json"
+    }
   }
 }

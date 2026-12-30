@@ -1,3 +1,4 @@
+import { emitMetadata } from './metadata.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -13,6 +14,7 @@ for (const name of ['i18n', 'tools']) {
     stdio: 'inherit',
   })
   if (name !== 'i18n') continue
+  emitMetadata(dir, 'index', 'hooks')
 
   // Mirror the ESM module graph so every entry shares one context per format.
   for (const file of readdirSync(dist, { recursive: true })) {

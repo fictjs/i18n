@@ -1,0 +1,22 @@
+{
+  "useI18n": {
+    "objectProps": {
+      "dir": "reader",
+      "has": "reader",
+      "locale": "reader",
+      "pending": "reader",
+      "rich": "reader",
+      "t": "reader",
+      "timeZone": "reader"
+    }
+  },
+  "useTranslations": {
+    "directAccessor": "reader"
+  },
+  "useLocale": {
+    "directAccessor": "reader"
+  },
+  "useTimeZone": {
+    "directAccessor": "reader"
+  }
+}

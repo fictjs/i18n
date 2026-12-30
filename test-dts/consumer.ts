@@ -1,0 +1,46 @@
+import { useI18n, useTranslations, createTranslator, type RichHandler } from '@fictjs/i18n'
+import type { FictNode } from 'fict'
+
+declare module '@fictjs/i18n' {
+  interface AppLocales {
+    en: true
+    fr: true
+  }
+  interface AppCatalog {
+    common: { label: undefined }
+    cart: { items: { count: number }; empty: undefined }
+  }
+  interface AppRichCatalog {
+    common: { terms: { link: RichHandler<FictNode> } }
+  }
+}
+
+const { t, setLocale, isLocale } = useI18n('cart')
+t('items', { count: 1 })
+t('empty')
+useTranslations()('label')
+useI18n().rich('terms', { link: (children, { key }) => [key, children] })
+const lang: string = 'en'
+if (isLocale(lang)) void setLocale(lang)
+// @ts-expect-error Unsupported language
+void setLocale('xx')
+// @ts-expect-error Tag handlers belong to rich()
+useI18n().t('terms')
+// @ts-expect-error Missing tag handler
+useI18n().rich('terms', {})
+// @ts-expect-error Unknown namespace
+useI18n('admin')
+// @ts-expect-error Key is in a different namespace
+t('label')
+// @ts-expect-error Missing argument
+t('items')
+// @ts-expect-error Wrong argument type
+t('items', { count: '1' })
+// @ts-expect-error Extra parameter
+t('empty', {})
+const inline = createTranslator({ locale: 'en', messages: { group: { hello: 'Hello {name}' } } })
+inline('group.hello', { name: 'Kim' })
+// @ts-expect-error Inline keys are also checked
+inline('missing')
+// @ts-expect-error Inline interpolation infers names
+inline('group.hello', { id: 1 })
