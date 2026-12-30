@@ -15,7 +15,8 @@
     "test": "pnpm build && vitest run",
     "coverage": "vitest run --coverage",
     "check": "pnpm build && pnpm typecheck && pnpm test:types && pnpm lint && pnpm format:check && vitest run",
-    "test:types": "tsc -p test-dts"
+    "test:types": "tsc -p test-dts",
+    "test:browser": "node scripts/browser.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -36,6 +37,7 @@
     "vite": "8.4.6",
     "vitest": "4.1.12",
     "@fictjs/i18n": "workspace:*",
-    "@fictjs/i18n-tools": "workspace:*"
+    "@fictjs/i18n-tools": "workspace:*",
+    "playwright": "1.58.2"
   }
 }
