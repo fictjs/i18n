@@ -16,7 +16,8 @@
     "coverage": "vitest run --coverage",
     "check": "pnpm build && pnpm typecheck && pnpm test:types && pnpm lint && pnpm format:check && vitest run",
     "test:types": "tsc -p test-dts",
-    "test:browser": "node scripts/browser.mjs"
+    "test:browser": "node scripts/browser.mjs",
+    "test:hmr": "node scripts/hmr.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
