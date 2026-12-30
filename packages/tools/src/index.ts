@@ -6,3 +6,22 @@ export {
   type CompileOptions,
   type MessageInfo,
 } from './compiler.js'
+export {
+  defineConfig,
+  resolveConfig,
+  loadConfig,
+  type Config,
+  type ProjectOptions,
+  type ResolvedConfig,
+  type Level,
+} from './config.js'
+export {
+  readProject,
+  parseCatalog,
+  validateCatalogs,
+  formatDiagnostic,
+  type CatalogFile,
+  type Diagnostic,
+  type Entry,
+  type Project,
+} from './catalogs.js'
