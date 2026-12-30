@@ -60,7 +60,7 @@ export interface SwitchOptions extends LoadOptions {
   namespaces?: readonly Namespace[]
 }
 function validateZone(zone: string) {
-  new Intl.DateTimeFormat('en', { timeZone: zone })
+  if (zone !== 'UTC') new Intl.DateTimeFormat('en', { timeZone: zone })
   return zone
 }
 

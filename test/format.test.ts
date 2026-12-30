@@ -57,3 +57,25 @@ it('can capture initial Intl output, including negative zero and bigint', () => 
   f.number(0n)
   expect(seen.size).toBe(3)
 })
+
+it('caches immutable option keys without pinning mutable styles or getters', () => {
+  const cache = new IntlCache(8)
+  const format = createFormatter('en', { cache })
+  const options: Intl.NumberFormatOptions = { maximumFractionDigits: 2 }
+  expect(format.number(1.567, options)).toBe('1.57')
+  options.maximumFractionDigits = 0
+  expect(format.number(1.567, options)).toBe('2')
+  let digits = 1
+  const dynamic = Object.freeze({
+    get maximumFractionDigits() {
+      return digits
+    },
+  })
+  expect(format.number(1.567, dynamic)).toBe('1.6')
+  digits = 2
+  expect(format.number(1.567, dynamic)).toBe('1.57')
+  const frozen = Object.freeze({ maximumFractionDigits: 0 })
+  expect(format.number(1.567, frozen)).toBe('2')
+  expect(format.number(3.56, frozen)).toBe('4')
+  expect(cache.size).toBe(3)
+})

@@ -34,6 +34,8 @@ function numeric(value: unknown, name: string): number {
   return value
 }
 
+const ordinal = Object.freeze({ type: 'ordinal' } as const)
+
 export function renderMessage<Node>(
   input: Message,
   values: RichValues<Node> | undefined,
@@ -73,7 +75,7 @@ export function renderMessage<Node>(
         const exact = '=' + count
         const key = Object.hasOwn(cases, exact)
           ? exact
-          : format.plural(n, { type: kind === 2 ? 'cardinal' : 'ordinal' })
+          : format.plural(n, kind === 2 ? undefined : ordinal)
         append(render(Object.hasOwn(cases, key) ? cases[key]! : cases.other!, n))
       } else if (kind === 4) {
         out.push(format.number(typeof value === 'bigint' ? value : numeric(value, name), part[2]))

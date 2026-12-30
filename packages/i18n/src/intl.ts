@@ -28,6 +28,20 @@ export type FormatBridge = (key: string, format: () => string) => string
 
 /** Each cache is owned by one instance. Only the optional SSR bridge sees input values. */
 export class IntlCache {
+  private readonly keys = new WeakMap<object, string>()
+  private optionsKey(options: object) {
+    const cached = this.keys.get(options)
+    if (cached !== undefined) return cached
+    const fields = Object.keys(options).sort()
+    const value = JSON.stringify(options, fields)
+    // Compiled skeletons are frozen data. Keep user-defined mutable options live.
+    if (
+      Object.isFrozen(options) &&
+      fields.every((key) => 'value' in Object.getOwnPropertyDescriptor(options, key)!)
+    )
+      this.keys.set(options, value)
+    return value
+  }
   private readonly entries = new Map<string, IntlTypes[keyof IntlTypes]>()
   constructor(
     readonly capacity = 64,
@@ -57,12 +71,7 @@ export class IntlCache {
     factory: () => IntlTypes[K],
     format: (value: IntlTypes[K]) => R,
   ): R {
-    const key =
-      kind +
-      ':' +
-      locale +
-      ':' +
-      (options ? JSON.stringify(options, Object.keys(options).sort()) : '')
+    const key = kind + ':' + locale + ':' + (options ? this.optionsKey(options) : '')
     const execute = () => {
       let formatter = this.entries.get(key) as IntlTypes[K] | undefined
       if (formatter) this.entries.delete(key)
