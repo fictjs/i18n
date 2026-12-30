@@ -159,7 +159,14 @@ async function main() {
         Object.fromEntries(
           [...c.entries].map(([key, e]) => [
             key,
-            { text: e.text, args: e.args, file: c.file, line: e.line, column: e.column },
+            {
+              text: e.text,
+              description: e.description,
+              args: e.args,
+              file: e.file ?? c.file,
+              line: e.line,
+              column: e.column,
+            },
           ]),
         ),
       ]),

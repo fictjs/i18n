@@ -1,3 +1,4 @@
+import { collectSources, type Reference } from './extract.js'
 import { isPseudoLocale, pseudoLocalize } from './pseudo.js'
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
@@ -16,6 +17,8 @@ export interface Diagnostic {
   column?: number
 }
 export interface Entry extends MessageInfo {
+  file?: string
+  description?: string
   text: string
   line: number
   column: number
@@ -30,6 +33,7 @@ export interface Project {
   config: ResolvedConfig
   catalogs: CatalogFile[]
   diagnostics: Diagnostic[]
+  sources?: { files: string[]; references: Reference[] }
 }
 export function catalogPath(config: ResolvedConfig, locale: string, namespace: string) {
   return config.messages.replace('{locale}', locale).replace('{namespace}', namespace)
@@ -203,6 +207,63 @@ export function validateCatalogs(project: Project) {
     }
 }
 
+function addDefinitions(project: Project, references: Reference[]) {
+  const { config } = project
+  for (const ref of references) {
+    if (ref.kind !== 'definition') continue
+    const { namespace, key, definition, file, line, column } = ref
+    const location = { file, line, column }
+    if (!definition || !namespace || !isName(namespace) || !key) {
+      report(project, 'error', {
+        ...location,
+        code: 'invalid-definition',
+        message: 'msg requires a literal id, message and optional namespace and description',
+      })
+      continue
+    }
+    let base = project.catalogs.find(
+      (c) => c.locale === config.sourceLocale && c.namespace === namespace,
+    )
+    if (!base) {
+      base = { locale: config.sourceLocale, namespace, file, entries: new Map() }
+      project.catalogs.push(base)
+    }
+    const existing = base.entries.get(key)
+    if (existing) {
+      if (
+        existing.text !== definition.message ||
+        (existing.description &&
+          definition.description &&
+          existing.description !== definition.description)
+      )
+        report(project, 'error', {
+          ...location,
+          key,
+          code: 'conflicting-definition',
+          message: 'Conflicting source text or description for ' + namespace + '.' + key,
+        })
+      else if (definition.description) existing.description = definition.description
+      continue
+    }
+    const temp: Project = { config, catalogs: [], diagnostics: [] }
+    const parsed = parseCatalog(
+      temp,
+      config.sourceLocale,
+      namespace,
+      file,
+      JSON.stringify({ [key]: definition.message }),
+    )
+    for (const issue of temp.diagnostics) project.diagnostics.push({ ...issue, ...location })
+    const entry = parsed.entries.get(key)
+    if (entry)
+      base.entries.set(key, {
+        ...entry,
+        ...location,
+        ...(definition.description ? { description: definition.description } : {}),
+      })
+  }
+}
+
 export async function readProject(config: ResolvedConfig): Promise<Project> {
   const project: Project = { config, catalogs: [], diagnostics: [] }
   for (const locale of config.locales) {
@@ -225,6 +286,8 @@ export async function readProject(config: ResolvedConfig): Promise<Project> {
       )
     }
   }
+  project.sources = await collectSources(config)
+  addDefinitions(project, project.sources.references)
   for (const locale of config.locales) {
     if (!isPseudoLocale(locale) || locale === config.sourceLocale) continue
     for (const source of project.catalogs.filter((c) => c.locale === config.sourceLocale)) {

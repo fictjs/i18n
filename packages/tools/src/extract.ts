@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { glob } from 'tinyglobby'
+import type { ResolvedConfig } from './config.js'
 import type { Project, Diagnostic } from './catalogs.js'
 
 type Kind = 'text' | 'rich' | 'has'
@@ -12,7 +13,8 @@ export interface Reference {
   namespace: string | null
   key: string | null
   prefix?: string
-  kind: Kind | 'escape'
+  kind: Kind | 'escape' | 'definition'
+  definition?: { start: number; end: number; message: string; description?: string }
 }
 type Binding =
   | { type: 'module'; name: string }
@@ -38,7 +40,7 @@ function member(binding: Binding | undefined, key: string): Binding | undefined 
   if (binding?.type === 'module') {
     if (
       (binding.name === '@fictjs/i18n' &&
-        ['useI18n', 'useTranslations', 'createI18n'].includes(key)) ||
+        ['useI18n', 'useTranslations', 'createI18n', 'msg'].includes(key)) ||
       (binding.name === '@fictjs/i18n/rich' && key === 'Trans') ||
       (binding.name === '@fictjs/i18n/server' && ['createServerI18n', 'hydrateI18n'].includes(key))
     )
@@ -93,10 +95,39 @@ export function extractSource(
       ? d.initializer
       : undefined
   }
+  function descriptor(node: ts.CallExpression) {
+    const callee = binding(node.expression)
+    if (callee?.type !== 'import' || callee.name !== 'msg') return
+    if (node.arguments.length !== 1) return null
+    const fields: Record<string, string> = Object.create(null)
+    const object = unwrap(node.arguments[0]!)
+    if (!ts.isObjectLiteralExpression(object)) return null
+    for (const p of object.properties) {
+      if (!ts.isPropertyAssignment(p) || (!ts.isIdentifier(p.name) && !ts.isStringLiteral(p.name)))
+        return null
+      const key = p.name.text
+      const value = unwrap(p.initializer)
+      if (
+        !['id', 'namespace', 'message', 'description'].includes(key) ||
+        Object.hasOwn(fields, key) ||
+        !ts.isStringLiteralLike(value)
+      )
+        return null
+      fields[key] = value.text
+    }
+    if (!fields.id || fields.message === undefined) return null
+    return {
+      id: fields.id,
+      namespace: fields.namespace ?? defaultNamespace,
+      message: fields.message,
+      ...(fields.description ? { description: fields.description } : {}),
+    }
+  }
   function literal(input: ts.Expression | undefined, depth = 0): string | null {
     if (!input || depth > 12) return null
     const node = unwrap(input)
     if (ts.isStringLiteralLike(node)) return node.text
+    if (ts.isCallExpression(node)) return descriptor(node)?.id ?? null
     if (ts.isIdentifier(node)) return literal(initializer(node), depth + 1)
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
       const left = literal(node.left, depth + 1),
@@ -219,6 +250,29 @@ export function extractSource(
   function visit(node: ts.Node) {
     if (ts.isCallExpression(node)) {
       const callee = binding(node.expression)
+      if (callee?.type === 'import' && callee.name === 'msg') {
+        const data = descriptor(node)
+        const start = node.getStart(source)
+        const { line, character } = source.getLineAndCharacterOfPosition(start)
+        result.push({
+          file,
+          line: line + 1,
+          column: character + 1,
+          kind: 'definition',
+          namespace: data?.namespace ?? null,
+          key: data?.id ?? null,
+          ...(data
+            ? {
+                definition: {
+                  start,
+                  end: node.getEnd(),
+                  message: data.message,
+                  ...(data.description ? { description: data.description } : {}),
+                },
+              }
+            : {}),
+        })
+      }
       if (callee?.type === 'reader') record(node, callee.kind, callee.namespace, node.arguments[0])
       if (callee?.type === 'method' && callee.name !== 'getTranslator')
         record(
@@ -285,6 +339,7 @@ export function analyzeUsage(
   const keep = config.keep
   const unknown = config.validation.unknownKeys
   for (const ref of references) {
+    if (ref.kind === 'definition' && !ref.definition) continue
     const { namespace: ns, key } = ref
     const issue: Diagnostic = {
       level: unknown === 'off' ? 'warn' : unknown,
@@ -353,8 +408,7 @@ export function analyzeUsage(
   return { files, references, used }
 }
 
-export async function scanProject(project: Project): Promise<Usage> {
-  const { config } = project
+export async function collectSources(config: ResolvedConfig) {
   const files = (
     await glob([...config.include], {
       cwd: config.root,
@@ -378,5 +432,10 @@ export async function scanProject(project: Project): Promise<Usage> {
       ),
     )
   }
+  return { files, references }
+}
+
+export async function scanProject(project: Project): Promise<Usage> {
+  const { files, references } = project.sources ?? (await collectSources(project.config))
   return analyzeUsage(project, references, files)
 }

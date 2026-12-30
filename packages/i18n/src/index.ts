@@ -38,3 +38,4 @@ export type {
   ScopedRichTranslate,
   MessageKey,
 } from './contracts.js'
+export { msg, type MessageDescriptor } from './msg.js'
