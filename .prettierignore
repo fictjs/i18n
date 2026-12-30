@@ -1,0 +1,8 @@
+**/dist
+**/.fict
+**/i18n.generated
+.cache
+coverage
+pnpm-lock.yaml
+test-results
+playwright-report

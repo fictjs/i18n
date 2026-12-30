@@ -1,0 +1,45 @@
+{
+  "name": "@fictjs/i18n-tools",
+  "version": "0.1.0",
+  "description": "ICU message compiler, type generator, CLI and Vite integration for Fict i18n",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fictjs/i18n.git",
+    "directory": "packages/tools"
+  },
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@fictjs/i18n": "workspace:^",
+    "@formatjs/icu-messageformat-parser": "3.5.24",
+    "jsonc-parser": "3.3.1",
+    "tinyglobby": "0.2.17",
+    "typescript": "^5.9.3"
+  },
+  "peerDependencies": {
+    "vite": "^7.3.8 || ^8.4.6"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  }
+}
