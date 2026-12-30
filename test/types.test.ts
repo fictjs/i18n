@@ -88,3 +88,42 @@ it('loads generated namespace declarations transitively from the public ESM impo
       .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n')),
   ).toEqual([])
 }, 15000)
+
+it('keeps the configured default even when the project uses only named namespaces', async () => {
+  const directory = resolve('.cache')
+  await mkdir(directory, { recursive: true })
+  const root = await mkdtemp(join(directory, 'named-types-'))
+  onTestFinished(() => rm(root, { recursive: true, force: true }))
+  const config = resolveConfig({ sourceLocale: 'en', locales: ['en'], output: 'generated' }, root)
+  const project: Project = { config, catalogs: [], diagnostics: [] }
+  parseCatalog(project, 'en', 'nav', 'nav.json', '{"title":"Title"}')
+  await writeArtifacts(config, generateTypes(project), true)
+  const entry = join(root, 'client.ts')
+  await writeFile(
+    entry,
+    `
+    import {createI18n,useI18n} from '@fictjs/i18n'
+    import {options} from './generated/catalogs.js'
+    const app=createI18n({...options,locale:'en'})
+    app.getTranslator('nav')('title')
+    // @ts-expect-error No default text
+    useI18n().t('title')
+    const name: 'common'=app.defaultNamespace
+    // @ts-expect-error Changing the default would give getTranslator() the wrong key type
+    createI18n({...options,locale:'en',defaultNamespace:'nav'})
+  `,
+  )
+  const program = ts.createProgram([entry], {
+    noEmit: true,
+    strict: true,
+    types: [],
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+  })
+  expect(
+    ts
+      .getPreEmitDiagnostics(program)
+      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n')),
+  ).toEqual([])
+}, 15000)

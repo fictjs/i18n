@@ -1,6 +1,7 @@
 import type {
   Locale,
   Namespace,
+  AppDefaults,
   DefaultNamespace,
   MessageKey,
   Translate,
@@ -36,13 +37,17 @@ export interface CatalogUpdate {
   catalog: CatalogInput
 }
 
+// The unscoped reader is typed against the generated default. It can be an
+// empty namespace in an application that only uses explicitly named catalogs.
+type InstanceDefault = AppDefaults extends { namespace: string } ? DefaultNamespace : Namespace
+
 export interface I18nOptions extends TranslationOptions {
   locale: Locale
   locales?: readonly Locale[]
   fallbackLocale?: Fallback
   /** Pre-resolved initial fallback chain for deterministic SSR hydration. */
   initialChain?: readonly string[]
-  defaultNamespace?: Namespace
+  defaultNamespace?: InstanceDefault
   /** Source shorthand for the default namespace, keyed by locale. */
   messages?: Readonly<Record<string, CatalogInput>>
   catalogs?: Catalogs
@@ -66,7 +71,7 @@ function validateZone(zone: string) {
 
 export interface I18n {
   readonly locales: readonly Locale[]
-  readonly defaultNamespace: Namespace
+  readonly defaultNamespace: InstanceDefault
   readonly now: number
   locale(): Locale
   dir(): Direction
