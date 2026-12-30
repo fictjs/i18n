@@ -40,7 +40,7 @@ function member(binding: Binding | undefined, key: string): Binding | undefined 
   if (binding?.type === 'module') {
     if (
       (binding.name === '@fictjs/i18n' &&
-        ['useI18n', 'useTranslations', 'createI18n', 'msg'].includes(key)) ||
+        ['useI18n', 'useTranslations', 'createI18n', 'I18nProvider', 'msg'].includes(key)) ||
       (binding.name === '@fictjs/i18n/rich' && key === 'Trans') ||
       (binding.name === '@fictjs/i18n/server' && ['createServerI18n', 'hydrateI18n'].includes(key))
     )
@@ -247,7 +247,41 @@ export function extractSource(
       !ts.isBindingElement(parent) && !ts.isImportSpecifier(parent) && !ts.isNamespaceImport(parent)
     )
   }
+  function isProviderValue(node: ts.Expression) {
+    if (!ts.isJsxExpression(node.parent)) return false
+    const attr = node.parent.parent
+    if (!ts.isJsxAttribute(attr) || attr.name.getText() !== 'value') return false
+    const parent = attr.parent.parent
+    if (
+      !(ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent)) ||
+      ts.isJsxNamespacedName(parent.tagName)
+    )
+      return false
+    const provider = binding(parent.tagName)
+    return provider?.type === 'import' && provider.name === 'I18nProvider'
+  }
+  function canReadMessages(ref: Binding | undefined) {
+    if (ref?.type === 'module')
+      return ['@fictjs/i18n', '@fictjs/i18n/server', '@fictjs/i18n/rich'].includes(ref.name)
+    return ref?.type === 'import' && !['I18nProvider', 'msg'].includes(ref.name)
+  }
   function visit(node: ts.Node) {
+    if (
+      ts.isExportDeclaration(node) &&
+      !node.isTypeOnly &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      const pkg: Binding = { type: 'module', name: node.moduleSpecifier.text }
+      const clause = node.exportClause
+      const forwards =
+        clause && ts.isNamedExports(clause)
+          ? clause.elements.some(
+              (e) => !e.isTypeOnly && canReadMessages(member(pkg, (e.propertyName ?? e.name).text)),
+            )
+          : canReadMessages(pkg)
+      if (forwards) record(node, 'escape', null)
+    }
     if (ts.isCallExpression(node)) {
       const callee = binding(node.expression)
       if (callee?.type === 'import' && callee.name === 'msg') {
@@ -272,6 +306,24 @@ export function extractSource(
               }
             : {}),
         })
+      }
+      if (callee?.type === 'import' && callee.name === 'Trans') {
+        const props = node.arguments[0] && unwrap(node.arguments[0])
+        let ns: string | null = defaultNamespace
+        let key: ts.Expression | undefined
+        if (!props || !ts.isObjectLiteralExpression(props)) ns = null
+        else
+          for (const prop of props.properties) {
+            if (
+              !ts.isPropertyAssignment(prop) ||
+              (!ts.isIdentifier(prop.name) && !ts.isStringLiteral(prop.name))
+            ) {
+              ns = null
+              key = undefined
+            } else if (prop.name.text === 'namespace') ns = literal(prop.initializer)
+            else if (prop.name.text === 'id') key = prop.initializer
+          }
+        record(node, 'rich', ns, key)
       }
       if (callee?.type === 'reader') record(node, callee.kind, callee.namespace, node.arguments[0])
       if (callee?.type === 'method' && callee.name !== 'getTranslator')
@@ -312,7 +364,15 @@ export function extractSource(
     ) {
       const ref = binding(node)
       if (ref?.type === 'reader' || ref?.type === 'binding') record(node, 'escape', ref.namespace)
-      if (ref?.type === 'method') record(node, 'escape', null)
+      if (
+        ref?.type === 'method' ||
+        (ref?.type === 'instance' && !isProviderValue(node)) ||
+        (canReadMessages(ref) &&
+          !ts.isJsxSelfClosingElement(node.parent) &&
+          !ts.isJsxOpeningElement(node.parent) &&
+          !ts.isJsxClosingElement(node.parent))
+      )
+        record(node, 'escape', null)
     }
     ts.forEachChild(node, visit)
   }

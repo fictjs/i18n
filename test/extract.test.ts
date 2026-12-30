@@ -134,3 +134,51 @@ it('preserves dynamic families, keep rules and every key when no calls can be id
   expect(analyzeUsage(empty, []).used.get('common')?.size).toBe(6)
   expect(empty.diagnostics[0]?.code).toBe('skipped-pruning')
 })
+
+it('keeps all catalogs when the instance or a factory escapes the current file', () => {
+  const header = `import {createI18n,useTranslations,I18nProvider as Provider} from '@fictjs/i18n'
+    const i = createI18n({}); useTranslations()('menu');`
+  for (const line of [
+    'export const app=createI18n({})',
+    'export {i}',
+    'later(i)',
+    'const tools = {i}',
+    'const page = ()=><Component value={i}/>',
+    'export const make = useTranslations',
+    'export {useI18n as useT} from "@fictjs/i18n"',
+    'export * from "@fictjs/i18n"',
+    'import * as lib from "@fictjs/i18n"; export {lib}',
+  ]) {
+    const refs = extractSource('src/app.tsx', header + line)
+    expect(refs, line).toContainEqual(expect.objectContaining({ kind: 'escape', namespace: null }))
+    expect(analyzeUsage(project(), refs).used.get('common')?.size).toBe(6)
+  }
+  for (const line of [
+    'const page = ()=><Provider value={i}/>',
+    'const page = ()=><Provider value={createI18n({})}/>',
+    'export type { I18n } from "@fictjs/i18n"',
+    'export { type I18n, I18nProvider } from "@fictjs/i18n"',
+    'export {useI18n} from "other"',
+  ]) {
+    const refs = extractSource('src/app.tsx', header + line)
+    expect(refs, line).toHaveLength(1)
+    expect([...analyzeUsage(project(), refs).used.get('common')!]).toEqual(['menu', 'publicKey'])
+  }
+})
+
+it('recognizes direct calls to Trans with static and spread props', () => {
+  const refs = extractSource(
+    'page.ts',
+    `
+    import {Trans as Show} from '@fictjs/i18n/rich'
+    Show({id:'link',namespace:'legal',components:{a}})
+    Show({id:'link', ...props})
+    Show(props)
+  `,
+  )
+  expect(refs.map((r) => [r.namespace, r.key, r.kind])).toEqual([
+    ['legal', 'link', 'rich'],
+    [null, null, 'rich'],
+    [null, null, 'rich'],
+  ])
+})
