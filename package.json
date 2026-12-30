@@ -23,11 +23,14 @@
     "test:kit": "pnpm --dir examples/kit build && node scripts/kit.mjs",
     "example:kit": "pnpm --dir examples/kit dev",
     "size": "node scripts/size.mjs",
-    "test:pack": "node scripts/packed.mjs"
+    "test:pack": "node scripts/packed.mjs",
+    "bench": "node scripts/bench.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@fictjs/compiler": "0.40.0",
+    "@fictjs/i18n": "workspace:*",
+    "@fictjs/i18n-tools": "workspace:*",
     "@fictjs/runtime": "0.40.0",
     "@fictjs/ssr": "0.40.0",
     "@fictjs/vite-plugin": "0.40.0",
@@ -36,15 +39,14 @@
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "fict": "0.40.0",
+    "i18next": "27.2.17",
     "intl-messageformat": "13.1.0",
     "jsdom": "28.1.0",
+    "playwright": "1.58.2",
     "prettier": "3.10.3",
     "typescript": "5.9.3",
     "typescript-eslint": "8.79.0",
     "vite": "8.4.6",
-    "vitest": "4.1.12",
-    "@fictjs/i18n": "workspace:*",
-    "@fictjs/i18n-tools": "workspace:*",
-    "playwright": "1.58.2"
+    "vitest": "4.1.12"
   }
 }
