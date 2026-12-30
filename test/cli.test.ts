@@ -10,7 +10,7 @@ it('runs the built executable through init, checks, extraction, typegen, pseudo 
   const cli = (...args: string[]) => {
     const result = spawnSync(
       process.execPath,
-      [resolve('packages/tools/dist/cli.js'), ...args, '--root', app, '--json'],
+      [resolve('packages/tools/bin/fict-i18n.mjs'), ...args, '--root', app, '--json'],
       { encoding: 'utf8' },
     )
     expect(result.error).toBeUndefined()

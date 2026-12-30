@@ -1,6 +1,6 @@
 import { emitMetadata } from './metadata.mjs'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { transformSync } from 'esbuild'
@@ -13,10 +13,7 @@ for (const name of ['i18n', 'tools']) {
   execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', dir], {
     stdio: 'inherit',
   })
-  if (name === 'tools') {
-    chmodSync(join(dist, 'cli.js'), 0o755)
-    continue
-  }
+  if (name === 'tools') continue
   emitMetadata(dir, 'index', 'hooks')
   emitMetadata(dir, 'format', 'format-hooks')
   emitMetadata(dir, 'lite', 'lite')

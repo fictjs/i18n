@@ -10,7 +10,8 @@
   },
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
   "sideEffects": false,
   "engines": {
@@ -22,7 +23,7 @@
   "types": "./dist/index.d.ts",
   "main": "./dist/index.js",
   "bin": {
-    "fict-i18n": "./dist/cli.js"
+    "fict-i18n": "./bin/fict-i18n.mjs"
   },
   "exports": {
     ".": {
