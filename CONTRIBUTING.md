@@ -47,7 +47,7 @@ pnpm release:pack "$archives"
 Install the two tarballs together in a disposable Fict 0.40 project. Adjust the directory and file versions to your checkout.
 
 ```sh
-npm install --strict-peer-deps /path/to/fictjs-i18n-0.1.0.tgz /path/to/fictjs-i18n-tools-0.1.0.tgz
+npm install --strict-peer-deps /path/to/fictjs-i18n-0.1.1.tgz /path/to/fictjs-i18n-tools-0.1.1.tgz
 npm ls @fictjs/runtime
 npx --no-install fict-i18n --help
 ```

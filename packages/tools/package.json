@@ -1,6 +1,6 @@
 {
   "name": "@fictjs/i18n-tools",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ICU message compiler, type generator, CLI and Vite integration for Fict i18n",
   "license": "MIT",
   "repository": {

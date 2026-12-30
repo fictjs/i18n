@@ -5,7 +5,7 @@
 | GitHub action                                            | npm behavior                                                                                |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Run **Publish to npm** manually                          | Build, test, run `npm publish --dry-run` and upload the tarballs. No publishing permission. |
-| Publish a release such as `v0.1.0`                       | Publish both packages with the `latest` tag.                                                |
+| Publish a release such as `v0.1.1`                       | Publish both packages with the `latest` tag.                                                |
 | Publish a prerelease such as `v0.2.0-rc.1`               | Publish both packages with the `next` tag. Select **Set as a pre-release** on GitHub.       |
 | Push a commit or tag, save a draft or edit release notes | No npm release.                                                                             |
 
