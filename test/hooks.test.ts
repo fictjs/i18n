@@ -94,3 +94,36 @@ it('keeps getter arguments callable when symlinked JS is compiled again by Vite'
     expect(diagnostic.code).toMatch(/untrack\(\(\) => get\(\)\)/)
   }
 })
+
+it('exposes stable imperative calls and rich slots from the active namespace', async () => {
+  const { compileCatalog } = await import('@fictjs/i18n-tools')
+  const app = createI18n({
+    locale: 'en',
+    catalogs: {
+      en: { page: compileCatalog({ link: '<a>English</a>' }) },
+      de: { page: () => compileCatalog({ link: '<a>Deutsch</a>' }) },
+    },
+  })
+  let api!: import('@fictjs/i18n').I18nBinding<'page'>
+  function View() {
+    api = useI18n('page')
+    return api.rich('link', { a: (children) => children })
+  }
+  const html = renderToString(() => jsx(I18nProvider, { value: app, children: jsx(View, {}) }))
+  expect(html).toContain('English')
+  expect(api.isLocale('en')).toBe(true)
+  expect(api.isLocale('fr')).toBe(false)
+  api.setTimeZone('Asia/Tokyo')
+  expect(app.timeZone()).toBe('Asia/Tokyo')
+  await api.load(['page'])
+  await api.preload('de', ['page'])
+  expect(app.isLoaded('de', 'page')).toBe(true)
+  await api.setLocale('de')
+  expect(app.locale()).toBe('de')
+})
+
+it('rejects missing context for all public readers', async () => {
+  const { useFormatter, useNow } = await import('@fictjs/i18n/format')
+  for (const fn of [useTranslations, useLocale, useTimeZone, useFormatter, useNow])
+    expect(() => fn()).toThrow('I18nProvider')
+})
