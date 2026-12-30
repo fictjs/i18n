@@ -24,7 +24,8 @@
     "example:kit": "pnpm --dir examples/kit dev",
     "size": "node scripts/size.mjs",
     "test:pack": "node scripts/packed.mjs",
-    "bench": "node scripts/bench.mjs"
+    "bench": "node scripts/bench.mjs",
+    "bench:scale": "node scripts/scale.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
