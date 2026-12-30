@@ -85,3 +85,16 @@ server.translate('common', 'terms')
 server.setLocale('es')
 // @ts-expect-error Unknown resource namespace
 server.load(['missing'])
+
+import { loadRouteI18n, type RouteLoadEvent } from '@fictjs/i18n/kit'
+declare const event: RouteLoadEvent
+server.snapshot(server.getUsedNamespaces())
+server.snapshot(['common', 'cart'])
+server.exportCatalogs(['cart'])
+loadRouteI18n(event, { locale: 'fr' }, ['cart'])
+// @ts-expect-error Unknown namespace in the server payload
+server.snapshot(['typo'])
+// @ts-expect-error Unknown exported namespace
+server.exportCatalogs(['typo'])
+// @ts-expect-error Unknown route namespace
+loadRouteI18n(event, { locale: 'fr' }, ['typo'])

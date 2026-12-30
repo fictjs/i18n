@@ -1,3 +1,4 @@
+import type { Namespace } from './contracts.js'
 import { isRecord, readCatalog } from './catalog.js'
 import { createI18n, createInstance, type I18nOptions } from './instance.js'
 import { IntlCache } from './intl.js'
@@ -62,7 +63,7 @@ export function createServerI18n(options: ServerOptions) {
   )
   const i18n = createI18n({ ...options, cache })
   const dispose = i18n.dispose
-  function snapshot(namespaces?: readonly string[]): I18nSnapshot {
+  function snapshot(namespaces?: readonly Namespace[]): I18nSnapshot {
     return {
       version: 1,
       locale: i18n.locale(),

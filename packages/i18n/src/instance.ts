@@ -93,7 +93,7 @@ export interface I18n {
   isLoaded(locale: string, namespace: Namespace): boolean
   replaceCatalog(locale: string, namespace: Namespace, catalog: CatalogInput): void
   invalidate(locale: string, namespace: Namespace): void
-  getUsedNamespaces(): string[]
+  getUsedNamespaces(): Namespace[]
   exportCatalogs(names?: readonly Namespace[]): import('./registry.js').LoadedCatalogs
   dispose(): void
 }

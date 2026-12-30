@@ -2,6 +2,7 @@ import { createEffect, onMount, onDestroy, untrack, type FictNode } from '@fictj
 import { reactive, createSignal } from '@fictjs/runtime/advanced'
 import { jsx } from '@fictjs/runtime/jsx-runtime'
 import { I18nProvider } from './hooks.js'
+import type { Namespace } from './contracts.js'
 import {
   createServerI18n,
   hydrateI18n,
@@ -18,7 +19,7 @@ export interface RouteLoadEvent {
 export async function loadRouteI18n(
   event: RouteLoadEvent,
   options: ServerOptions,
-  namespaces: readonly string[] = [options.defaultNamespace ?? 'common'],
+  namespaces: readonly Namespace[] = [options.defaultNamespace ?? 'common'],
   prepare?: (i18n: ReturnType<typeof createServerI18n>) => void | Promise<void>,
 ): Promise<I18nSnapshot> {
   const instance = createServerI18n(options)
