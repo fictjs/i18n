@@ -82,6 +82,16 @@
         "types": "./dist/loader.d.cts",
         "default": "./dist/loader.cjs"
       }
+    },
+    "./browser": {
+      "import": {
+        "types": "./dist/browser.d.ts",
+        "default": "./dist/browser.js"
+      },
+      "require": {
+        "types": "./dist/browser.d.cts",
+        "default": "./dist/browser.cjs"
+      }
     }
   },
   "peerDependencies": {

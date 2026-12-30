@@ -1,6 +1,7 @@
 import { $memo, $state, type FictNode } from 'fict'
 import { useI18n } from '@fictjs/i18n'
 import { useFormatter, useNow } from '@fictjs/i18n/format'
+import { useDocumentLocale } from '@fictjs/i18n/browser'
 import { Trans } from '@fictjs/i18n/rich'
 
 function Terms(props: { children: FictNode }) {
@@ -9,6 +10,7 @@ function Terms(props: { children: FictNode }) {
 
 export function App() {
   const { t, rich, locale, dir, setLocale, pending } = useI18n()
+  useDocumentLocale()
   const format = useFormatter()
   const now = useNow()
   const heading = $memo(() => t('title'))

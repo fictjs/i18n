@@ -110,6 +110,8 @@ for (const engine of [chromium, firefox, webkit]) {
         )
         await page.locator('main[lang="' + lang + '"]').waitFor()
         assert.equal(await page.getAttribute('main', 'dir'), lang === 'ar' ? 'rtl' : 'ltr')
+        assert.equal(await page.getAttribute('html', 'lang'), lang)
+        assert.equal(await page.getAttribute('html', 'dir'), lang === 'ar' ? 'rtl' : 'ltr')
         assert.equal(
           await page.evaluate((i) => window.saved[i + 1] === document.activeElement, index),
           true,
