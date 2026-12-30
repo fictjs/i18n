@@ -55,7 +55,15 @@ try {
   )
   await catalog('en', 'Hello')
   await catalog('fr', 'Bonjour')
-  server = await createServer({ ...settings(), server: { port: 0, host: '127.0.0.1' } })
+  server = await createServer({
+    ...settings(),
+    server: {
+      port: 0,
+      host: '127.0.0.1',
+      // Each edit is a distinct save. Chokidar otherwise coalesces changes within 50 ms.
+      watch: { awaitWriteFinish: { stabilityThreshold: 75, pollInterval: 10 } },
+    },
+  })
   await server.listen()
   browser = await chromium.launch()
   const page = await browser.newPage()
@@ -67,16 +75,12 @@ try {
     server.watcher.on('all', (e, f) => console.log('Event', e, f.slice(root.length)))
   }
   const pageErrors = []
-  const consoleErrors = []
   page.on('pageerror', (error) => {
     pageErrors.push(error.message)
     console.error(error)
   })
   page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text())
-      if (!msg.text().includes('invalid-json')) console.error(msg.text())
-    }
+    if (msg.type() === 'error' && !msg.text().includes('invalid-json')) console.error(msg.text())
   })
   page.setDefaultTimeout(7500)
   await page.goto(server.resolvedUrls.local[0])
@@ -93,12 +97,12 @@ try {
   })
   await catalog('en', 'Good morning')
   await heading('Good morning')
-  await catalog('en', null)
-  await page
-    .waitForEvent('console', { predicate: (event) => event.text().includes('invalid-json') })
-    .catch((error) => {
-      if (!consoleErrors.some((msg) => msg.includes('invalid-json'))) throw error
-    })
+  await Promise.all([
+    page.waitForEvent('console', {
+      predicate: (event) => event.type() === 'error' && event.text().includes('invalid-json'),
+    }),
+    catalog('en', null),
+  ])
   await heading('Good morning')
   await catalog('en', 'Welcome')
   await heading('Welcome')
