@@ -25,3 +25,4 @@ export {
   type Entry,
   type Project,
 } from './catalogs.js'
+export { extractSource, analyzeUsage, scanProject, type Usage, type Reference } from './extract.js'
