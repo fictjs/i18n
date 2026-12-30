@@ -45,6 +45,7 @@ export function defineConfig<const T extends Config>(config: T): T {
 export interface ProjectOptions {
   root?: string
   config?: Config | string
+  compiler?: Config['compiler']
 }
 
 export function localPath(root: string, name: string) {
@@ -152,8 +153,10 @@ export function isName(name: string) {
 
 export async function loadConfig(options: ProjectOptions = {}) {
   const root = resolve(options.root ?? process.cwd())
+  const resolveProject = (config: Config) =>
+    resolveConfig({ ...config, compiler: { ...config.compiler, ...options.compiler } }, root)
   if (typeof options.config === 'object')
-    return { config: resolveConfig(options.config, root), file: undefined }
+    return { config: resolveProject(options.config), file: undefined }
   const file = options.config
     ? resolve(root, options.config)
     : ['ts', 'mjs', 'js']
@@ -163,5 +166,5 @@ export async function loadConfig(options: ProjectOptions = {}) {
   const url = pathToFileURL(file)
   url.searchParams.set('reload', String(Date.now()))
   const mod = await import(url.href)
-  return { config: resolveConfig(mod.default, root), file }
+  return { config: resolveProject(mod.default), file }
 }
