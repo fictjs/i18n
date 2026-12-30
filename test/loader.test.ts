@@ -47,3 +47,30 @@ it('forwards the owner cancellation and timeout to fetch', async () => {
   controller.abort()
   await expect(p).rejects.toMatchObject({ name: 'AbortError' })
 })
+
+it('enforces the deadline even for non-cooperative transports and stalled response bodies', async () => {
+  const context = { locale: 'en', namespace: 'common', signal: new AbortController().signal }
+  const stuck = createHttpLoader({ url, fetch: () => new Promise(() => {}), timeoutMs: 5 })
+  await expect(stuck(context)).rejects.toMatchObject({ name: 'TimeoutError' })
+  const cancel = vi.fn()
+  const response = new Response(new ReadableStream({ cancel }))
+  const load = createHttpLoader({ url, fetch: async () => response, timeoutMs: 5 })
+  await expect(load(context)).rejects.toMatchObject({ name: 'TimeoutError' })
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(response.body?.locked).toBe(false)
+})
+it('cancels retry backoff and ignores work already cancelled at the call site', async () => {
+  const controller = new AbortController()
+  const signal = controller.signal
+  const fetch = vi.fn(async () => new Response(null, { status: 429 }))
+  const resolve = vi.fn(url)
+  const load = createHttpLoader({ url: resolve, fetch, retries: 1 })
+  const ctx = { locale: 'en', namespace: 'common', signal }
+  const pending = load(ctx)
+  await new Promise((res) => setTimeout(res, 5))
+  controller.abort()
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(load(ctx)).rejects.toMatchObject({ name: 'AbortError' })
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(resolve).toHaveBeenCalledOnce()
+})

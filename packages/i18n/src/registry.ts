@@ -1,3 +1,4 @@
+import { raceAbort } from './abort.js'
 import { batch, untrack } from '@fictjs/runtime'
 import { createSignal, type Signal } from '@fictjs/runtime/advanced'
 import { normalizeCatalog, type CatalogInput, type CompiledCatalog } from './catalog.js'
@@ -39,15 +40,6 @@ interface Change {
 
 function cellId(locale: string, namespace: string) {
   return locale + '\0' + namespace
-}
-
-function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason)
-  return new Promise<T>((resolve, reject) => {
-    const abort = () => reject(signal.reason)
-    signal.addEventListener('abort', abort, { once: true })
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
-  })
 }
 
 function unwrap(input: CatalogInput | { default: CatalogInput }): CompiledCatalog {
