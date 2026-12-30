@@ -65,3 +65,23 @@ lite.setLocale('fr')
 lite.t('title')
 // @ts-expect-error Unknown inline key
 lite.t('absent')
+
+import { createServerI18n } from '@fictjs/i18n/server'
+const server = createServerI18n({ locale: 'en' })
+server.getTranslator('cart')('items', { count: 2 })
+server.translate('cart', 'items', { count: 1 })
+server.getTranslator()('label')
+server.rich('common', 'terms', { link: (children) => children })
+if (server.isLocale(lang)) void server.setLocale(lang)
+// @ts-expect-error Missing values in programmatic calls
+server.translate('cart', 'items')
+// @ts-expect-error Unknown namespace
+server.getTranslator('other')
+// @ts-expect-error Incorrect value type
+server.getTranslator('cart')('items', { count: '1' })
+// @ts-expect-error Rich slots belong to rich()
+server.translate('common', 'terms')
+// @ts-expect-error Unknown locale
+server.setLocale('es')
+// @ts-expect-error Unknown resource namespace
+server.load(['missing'])

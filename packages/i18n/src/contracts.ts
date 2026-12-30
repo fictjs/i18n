@@ -40,3 +40,16 @@ export type MessageKey<N extends string> = [Registered] extends [never]
   ? string
   : | ([Plain<N>] extends [never] ? never : Strings<Plain<N>>)
     | ([Tagged<N>] extends [never] ? never : Strings<Tagged<N>>)
+
+type ScopedCall<Table, Result> = <N extends Strings<Table>, K extends Strings<Table[N]>>(
+  namespace: N,
+  key: K,
+  ...args: Table[N][K] extends undefined ? [] : [values: Table[N][K]]
+) => Result
+
+export type ScopedTranslate = [Registered] extends [never]
+  ? (namespace: string, key: string, values?: Values) => string
+  : ScopedCall<AppCatalog, string>
+export type ScopedRichTranslate = [Registered] extends [never]
+  ? (namespace: string, key: string, values?: RichValues<FictNode>) => FictNode
+  : ScopedCall<AppRichCatalog, FictNode>

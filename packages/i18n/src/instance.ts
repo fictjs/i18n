@@ -1,3 +1,12 @@
+import type {
+  Locale,
+  Namespace,
+  DefaultNamespace,
+  MessageKey,
+  Translate,
+  ScopedTranslate,
+  ScopedRichTranslate,
+} from './contracts.js'
 import { isInline, interpolate } from './dictionary.js'
 import { batch, untrack, type FictNode } from '@fictjs/runtime'
 import { createSignal } from '@fictjs/runtime/advanced'
@@ -28,12 +37,12 @@ export interface CatalogUpdate {
 }
 
 export interface I18nOptions extends TranslationOptions {
-  locale: string
-  locales?: readonly string[]
+  locale: Locale
+  locales?: readonly Locale[]
   fallbackLocale?: Fallback
   /** Pre-resolved initial fallback chain for deterministic SSR hydration. */
   initialChain?: readonly string[]
-  defaultNamespace?: string
+  defaultNamespace?: Namespace
   /** Source shorthand for the default namespace, keyed by locale. */
   messages?: Readonly<Record<string, CatalogInput>>
   catalogs?: Catalogs
@@ -48,14 +57,43 @@ export interface LoadOptions {
 }
 export interface SwitchOptions extends LoadOptions {
   /** Replace the active route's namespace set, instead of retaining it. */
-  namespaces?: readonly string[]
+  namespaces?: readonly Namespace[]
 }
 function validateZone(zone: string) {
   new Intl.DateTimeFormat('en', { timeZone: zone })
   return zone
 }
 
-export function createI18n(options: I18nOptions) {
+export interface I18n {
+  readonly locales: readonly Locale[]
+  readonly defaultNamespace: Namespace
+  readonly now: number
+  locale(): Locale
+  dir(): Direction
+  timeZone(): string
+  pending(): boolean
+  isLocale(value: string): value is Locale
+  parseLocale(value: string): Locale | undefined
+  getLocaleChain(): string[]
+  setTimeZone(zone: string): void
+  setLocale(tag: Locale, options?: SwitchOptions): Promise<boolean>
+  translate: ScopedTranslate
+  rich: ScopedRichTranslate
+  has<N extends Namespace>(namespace: N, key: string): key is MessageKey<N>
+  getTranslator(): Translate<DefaultNamespace>
+  getTranslator<N extends Namespace>(namespace: N): Translate<N>
+  getFormatter(): Formatter
+  load(names: readonly Namespace[], options?: LoadOptions): Promise<void>
+  preload(locale: Locale, names: readonly Namespace[], options?: LoadOptions): Promise<void>
+  isLoaded(locale: string, namespace: Namespace): boolean
+  replaceCatalog(locale: string, namespace: Namespace, catalog: CatalogInput): void
+  invalidate(locale: string, namespace: Namespace): void
+  getUsedNamespaces(): string[]
+  exportCatalogs(names?: readonly Namespace[]): import('./registry.js').LoadedCatalogs
+  dispose(): void
+}
+
+export function createI18n(options: I18nOptions): I18n {
   const initial = canonicalLocale(options.locale)
   const defaultNamespace = options.defaultNamespace ?? 'common'
   const sources: Record<string, Record<string, CatalogSource>> = Object.create(null)
@@ -271,12 +309,12 @@ export function createI18n(options: I18nOptions) {
     timeZone: () => zone(),
     pending: () => pending(),
     setTimeZone,
-    isLocale: (value: string) => locales.includes(value),
+    isLocale: (value: string): value is Locale => locales.includes(value),
     parseLocale: (value: string) => matchLocale(value, locales),
     translate,
     rich,
     getLocaleChain: () => [...chains.get(activeLocale())!],
-    has(namespace: string, key: string) {
+    has<N extends Namespace>(namespace: N, key: string): key is MessageKey<N> {
       assertOpen()
       used.add(namespace)
       for (const tag of chains.get(activeLocale())!) {
@@ -322,5 +360,3 @@ export function createI18n(options: I18nOptions) {
     },
   }
 }
-
-export type I18n = ReturnType<typeof createI18n>

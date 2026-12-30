@@ -34,5 +34,7 @@ export type {
   DefaultNamespace,
   Translate,
   RichTranslate,
+  ScopedTranslate,
+  ScopedRichTranslate,
   MessageKey,
 } from './contracts.js'
