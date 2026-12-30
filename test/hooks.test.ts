@@ -83,3 +83,14 @@ it('provides scoped readers to server views and fails clearly outside the provid
   )
   expect(() => useI18n()).toThrow(/I18nProvider/)
 })
+
+it('keeps getter arguments callable when symlinked JS is compiled again by Vite', async () => {
+  const { readFileSync } = await import('node:fs')
+  for (const file of ['hooks', 'format-hooks', 'rich']) {
+    const filename = resolve('packages/i18n/dist/' + file + '.js')
+    const diagnostic = transformSync({ filename, code: readFileSync(filename, 'utf8') })
+    expect(diagnostic.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+    expect(diagnostic.code).not.toContain('untrack(get())')
+    expect(diagnostic.code).toMatch(/untrack\(\(\) => get\(\)\)/)
+  }
+})

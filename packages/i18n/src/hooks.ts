@@ -52,7 +52,7 @@ export interface I18nBinding<N extends string> {
   preload: (tag: Locale, namespaces: readonly Namespace[], options?: LoadOptions) => Promise<void>
 }
 
-function ensure(value: I18n | undefined): asserts value is I18n {
+export function ensure(value: I18n | undefined): asserts value is I18n {
   if (!value) throw new Error('Missing <I18nProvider value={i18n}>')
 }
 
@@ -60,7 +60,7 @@ export function useI18n(): I18nBinding<DefaultNamespace>
 export function useI18n<N extends Namespace>(namespace: N): I18nBinding<N>
 export function useI18n(namespace?: string) {
   const get = useContextAccessor(I18nContext)
-  ensure(untrack(get))
+  ensure(untrack(() => get()))
   const t = (key: string, values?: Values) =>
     get()!.translate(namespace ?? get()!.defaultNamespace, key, values)
   const rich = (key: string, values?: RichValues<FictNode>) =>
@@ -101,19 +101,19 @@ export function useTranslations(): Translate<DefaultNamespace>
 export function useTranslations<N extends Namespace>(namespace: N): Translate<N>
 export function useTranslations(namespace?: string) {
   const get = useContextAccessor(I18nContext)
-  ensure(untrack(get))
+  ensure(untrack(() => get()))
   return (key: string, values?: Values) =>
     get()!.translate(namespace ?? get()!.defaultNamespace, key, values)
 }
 
 export function useLocale() {
   const get = useContextAccessor(I18nContext)
-  ensure(untrack(get))
+  ensure(untrack(() => get()))
   return () => get()!.locale() as Locale
 }
 
 export function useTimeZone() {
   const get = useContextAccessor(I18nContext)
-  ensure(untrack(get))
+  ensure(untrack(() => get()))
   return () => get()!.timeZone()
 }

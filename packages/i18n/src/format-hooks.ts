@@ -5,7 +5,7 @@ import type { Formatter } from './format.js'
 
 export function useFormatter(): Formatter {
   const get = useContextAccessor(I18nContext)
-  if (!untrack(get)) throw new Error('Missing <I18nProvider value={i18n}>')
+  if (!untrack(() => get())) throw new Error('Missing <I18nProvider value={i18n}>')
   return {
     number: (...args: Parameters<Formatter['number']>) =>
       get()!
@@ -49,7 +49,7 @@ export function useFormatter(): Formatter {
 /** The initial timestamp belongs to the request. A clock is opt-in and client-only. */
 export function useNow(interval?: number) {
   const get = useContextAccessor(I18nContext)
-  if (!untrack(get)) throw new Error('Missing <I18nProvider value={i18n}>')
+  if (!untrack(() => get())) throw new Error('Missing <I18nProvider value={i18n}>')
   const tick = createSignal<number | undefined>(undefined)
   if (interval !== undefined) {
     if (!Number.isFinite(interval) || interval < 1 || interval > 2147483647)

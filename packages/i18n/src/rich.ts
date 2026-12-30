@@ -1,7 +1,7 @@
 import { untrack, useContextAccessor, type FictNode } from '@fictjs/runtime'
 import { reactive } from '@fictjs/runtime/advanced'
 import { jsx } from '@fictjs/runtime/jsx-runtime'
-import { I18nContext } from './hooks.js'
+import { ensure, I18nContext } from './hooks.js'
 import type { AppRichCatalog, DefaultNamespace, Namespace } from './contracts.js'
 import type { RichHandler, Argument } from './translator.js'
 
@@ -31,7 +31,7 @@ export type TransProps = keyof AppRichCatalog extends never ? LooseProps : Regis
 /** Render a message as Fict children. Translations can only place application-provided components. */
 export function Trans(props: TransProps): FictNode {
   const get = useContextAccessor(I18nContext)
-  if (!untrack(get)) throw new Error('Missing <I18nProvider value={i18n}>')
+  ensure(untrack(() => get()))
   // A manual reactive root avoids inserting a wrapper element into translated prose.
   return reactive(() => {
     const instance = get()!
