@@ -108,8 +108,10 @@ export function readCatalog(input: unknown): CompiledCatalog {
       } else if (kind === 1 || kind === 2 || kind === 3) {
         if (!isRecord(arg) || !Object.hasOwn(arg, 'other')) return invalid()
         const cases: Record<string, Message> = Object.create(null)
-        for (const [key, branch] of Object.entries(arg))
+        for (const [key, branch] of Object.entries(arg)) {
+          if (!key || (kind !== 1 && !/^(=-?\d+|zero|one|two|few|many|other)$/.test(key))) invalid()
           cases[key] = message(branch, depth + 1, kind !== 1 || inPlural)
+        }
         Object.freeze(cases)
         if (node.length === 3) parts.push(Object.freeze([id, kind, cases] as const) as Part)
         else if (
@@ -125,8 +127,9 @@ export function readCatalog(input: unknown): CompiledCatalog {
         if (node.length === 2) parts.push(Object.freeze([id, kind] as const))
         else if (
           node.length === 3 &&
-          (typeof arg === 'string' ||
+          ((typeof arg === 'string' && !!arg) ||
             (isRecord(arg) &&
+              (!Object.hasOwn(arg, 'scale') || (kind === 4 && Number.isFinite(arg.scale))) &&
               Object.values(arg).every(
                 (x) => typeof x === 'string' || typeof x === 'boolean' || Number.isFinite(x),
               )))
@@ -153,7 +156,12 @@ export function readCatalog(input: unknown): CompiledCatalog {
 }
 
 export function normalizeCatalog(input: CatalogInput): CompiledCatalog {
-  if (isRecord(input) && input.format === CATALOG_FORMAT && Object.hasOwn(input, 'messages'))
+  if (
+    isRecord(input) &&
+    typeof input.format === 'string' &&
+    input.format.startsWith('fict-i18n/') &&
+    Object.hasOwn(input, 'messages')
+  )
     return readCatalog(input)
   const messages: Record<string, Message> = Object.create(null)
   for (const [key, value] of Object.entries(flattenMessages(input as Messages)))

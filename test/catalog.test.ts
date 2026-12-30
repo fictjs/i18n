@@ -17,6 +17,9 @@ it('normalizes literal text once and rejects ambiguous paths', () => {
   expect(readCatalog(catalog)).toBe(catalog)
   expect(() => flattenMessages({ 'a.b': 'a', a: { b: 'b' } })).toThrow(/Duplicate/)
   expect(() => flattenMessages({ 'a..b': 'a' })).toThrow()
+  expect(() => normalizeCatalog({ format: 'fict-i18n/2', messages: { hello: 'world' } })).toThrow(
+    'Unsupported catalog',
+  )
   expect(() => normalizeCatalog({ count: '{n, plural, other {#}}' })).toThrow(/Compile ICU/)
 })
 
@@ -41,6 +44,10 @@ it.each([
     [0],
     [[1]],
     [['a', 1, {}]],
+    [['a', 2, { other: '', invalid: '' }]],
+    [['a', 4, { scale: 'oops' }]],
+    [['a', 5, { scale: 100 }]],
+    [['a', 4, '']],
     [['n', 2, { other: '' }, -1]],
     [['x', 8]],
     [[null]],
