@@ -115,12 +115,13 @@ export function createI18n(options: I18nOptions) {
 
   function getFormatter(tag = activeLocale()) {
     assertOpen()
-    const timeZone = zone()
     let formatter = formatters.get(tag)
     if (!formatter) {
       formatter = createFormatter(tag, {
         cache,
-        timeZone,
+        get timeZone() {
+          return zone()
+        },
         ...(options.formats ? { formats: options.formats } : {}),
       })
       formatters.set(tag, formatter)
@@ -130,7 +131,6 @@ export function createI18n(options: I18nOptions) {
   function setTimeZone(next: string) {
     assertOpen()
     validateZone(next)
-    formatters.clear()
     zone(next)
   }
   function resolve(namespace: string, key: string) {

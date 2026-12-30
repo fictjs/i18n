@@ -113,10 +113,12 @@ function named<T extends object>(name: string, group: keyof Formats, formats?: F
   throw new RangeError('Unknown ' + group + ' format: ' + name)
 }
 
-export function createMessageFormatter(tag: string, options: FormatterOptions = {}) {
+export function createMessageFormatter(
+  tag: string,
+  options: FormatterOptions = {},
+  cache = options.cache ?? new IntlCache(),
+) {
   const locale = canonicalLocale(tag)
-  const cache = options.cache ?? new IntlCache()
-  const zone = options.timeZone ?? 'UTC'
   const formats = options.formats
 
   function number(input: number | bigint, style?: NumberOptions | string) {
@@ -144,7 +146,7 @@ export function createMessageFormatter(tag: string, options: FormatterOptions = 
   ) {
     const resolved =
       typeof style === 'string' ? named<Intl.DateTimeFormatOptions>(style, group, formats) : style
-    const opts = { ...resolved, timeZone: resolved?.timeZone ?? zone }
+    const opts = { ...resolved, timeZone: resolved?.timeZone ?? options.timeZone ?? 'UTC' }
     const stamp = typeof input === 'number' ? input : input.getTime()
     return cache.run(
       'date',

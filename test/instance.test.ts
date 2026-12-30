@@ -233,3 +233,32 @@ it('includes concurrent load requests in a switch without promoting speculative 
   await load
   expect(app.translate('page', 'key')).toBe('neue Seite')
 })
+
+it('tracks the time zone only when a message actually formats a local date or time', () => {
+  const app = createI18n({
+    locale: 'en',
+    messages: {
+      en: compileCatalog({
+        hello: 'Hello {name}',
+        items: '{n,plural,one {one} other {#}}',
+        time: '{stamp,time,short}',
+      }),
+    },
+  })
+  const t = app.getTranslator()
+  const calls = [
+    vi.fn(() => t('hello', { name: 'Lin' })),
+    vi.fn(() => t('items', { n: 3 })),
+    vi.fn(() => app.getFormatter().currency(2, 'EUR')),
+    vi.fn(() => t('time', { stamp: 0 })),
+  ]
+  createRoot(() => {
+    const readers = calls.map((fn) => createMemo(fn))
+    const before = readers.map((fn) => fn())
+    app.setTimeZone('Asia/Tokyo')
+    const after = readers.map((fn) => fn())
+    expect(after.slice(0, -1)).toEqual(before.slice(0, -1))
+    expect(after.at(-1)).not.toBe(before.at(-1))
+    expect(calls.map((fn) => fn.mock.calls.length)).toEqual([1, 1, 1, 2])
+  }).dispose()
+})

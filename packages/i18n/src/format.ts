@@ -11,7 +11,7 @@ export { IntlCache, type Formats, type FormatterOptions, type NumberOptions } fr
 export function createFormatter(tag: string, options: FormatterOptions = {}) {
   const locale = canonicalLocale(tag)
   const cache = options.cache ?? new IntlCache()
-  const basic = createMessageFormatter(locale, { ...options, cache })
+  const basic = createMessageFormatter(locale, options, cache)
   return {
     ...basic,
     currency: (value: number | bigint, currency: string, opts?: NumberOptions) =>
