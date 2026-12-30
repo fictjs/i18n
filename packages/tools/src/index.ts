@@ -34,3 +34,4 @@ export {
   type BuildResult,
   type OutputCatalogs,
 } from './generate.js'
+export { messageExportName } from './modules.js'

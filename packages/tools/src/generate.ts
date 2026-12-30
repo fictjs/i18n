@@ -1,3 +1,5 @@
+import { literal } from './literal.js'
+import { generateModules } from './modules.js'
 import {
   CATALOG_FORMAT,
   directionOf,
@@ -55,12 +57,6 @@ export function toCatalogs(project: Project, usage: Usage): OutputCatalogs {
     if (group.size) output.set(locale, group)
   }
   return output
-}
-
-export function literal(value: unknown) {
-  const text = JSON.stringify(value)
-  // An own "__proto__" key is data in JSON and a prototype setter in a JS literal.
-  return text.includes('"__proto__":') ? 'JSON.parse(' + JSON.stringify(text) + ')' : text
 }
 
 export function generateCatalogs(project: Project, output: OutputCatalogs, files: Artifacts) {
@@ -134,6 +130,8 @@ export async function compileProject(options: BuildOptions = {}) {
   const catalogs =
     ok && !options.typesOnly ? toCatalogs(project, usage) : (new Map() as OutputCatalogs)
   if (ok && !options.typesOnly) generateCatalogs(project, catalogs, files)
+  if (ok && project.config.compiler.mode === 'module')
+    generateModules(project, files, !!options.typesOnly)
   const changes =
     ok && !options.dryRun
       ? await writeArtifacts(project.config, files, options.typesOnly)
