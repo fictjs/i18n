@@ -29,7 +29,11 @@ pnpm example:vite
 
 ## 接入已有 Fict 应用
 
-以下示例假定已配置 Fict、页面有 `#app` 容器，TypeScript 的 `jsxImportSource` 为 `fict`。从 npm 安装[运行时](https://www.npmjs.com/package/@fictjs/i18n)和[构建工具](https://www.npmjs.com/package/@fictjs/i18n-tools)。如果锁文件固定了 `@fictjs/i18n-tools@0.1.0`，请升级到 0.1.1 或更高版本，解决 `workspace:^` 导致的安装错误。
+以下示例假定已配置 Fict、页面有 `#app` 容器，TypeScript 的 `jsxImportSource` 为 `fict`。从 npm 安装[运行时](https://www.npmjs.com/package/@fictjs/i18n)和[构建工具](https://www.npmjs.com/package/@fictjs/i18n-tools)。
+
+> **使用 npm 从 0.1.0 升级**
+>
+> 如果项目把两个包都锁定在 0.1.0，请运行 `npm install @fictjs/i18n@0.1.1 @fictjs/i18n-tools@0.1.1` 同时升级两个包。单独升级运行时会让 npm 继续解析旧工具包中的 `workspace:^` 依赖，导致 `EUNSUPPORTEDPROTOCOL`。
 
 ```sh
 pnpm add @fictjs/i18n

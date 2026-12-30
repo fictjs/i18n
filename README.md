@@ -29,7 +29,11 @@ To try unpublished changes in another project, use [local tarballs](CONTRIBUTING
 
 ## Add to a Fict Vite application
 
-Start from a Fict project with a `#app` element and `jsxImportSource` set to `fict`. Install the [runtime](https://www.npmjs.com/package/@fictjs/i18n) and [build tools](https://www.npmjs.com/package/@fictjs/i18n-tools) from npm. If your lockfile pins `@fictjs/i18n-tools@0.1.0`, update to 0.1.1 or later to resolve the `workspace:^` installation error.
+Start from a Fict project with a `#app` element and `jsxImportSource` set to `fict`. Install the [runtime](https://www.npmjs.com/package/@fictjs/i18n) and [build tools](https://www.npmjs.com/package/@fictjs/i18n-tools) from npm.
+
+> **Upgrading from 0.1.0 with npm**
+>
+> If your project pins both packages to 0.1.0, run `npm install @fictjs/i18n@0.1.1 @fictjs/i18n-tools@0.1.1` in one step. Updating the runtime alone leaves npm trying to resolve the old tools package's `workspace:^` dependency, which causes `EUNSUPPORTEDPROTOCOL`.
 
 ```sh
 pnpm add @fictjs/i18n
