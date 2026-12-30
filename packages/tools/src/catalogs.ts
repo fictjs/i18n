@@ -1,3 +1,4 @@
+import type { ParsedInputs } from './inputs.js'
 import { collectSources, type Reference } from './extract.js'
 import { isPseudoLocale, pseudoLocalize } from './pseudo.js'
 import { readFile } from 'node:fs/promises'
@@ -242,7 +243,8 @@ function addDefinitions(project: Project, references: Reference[]) {
           code: 'conflicting-definition',
           message: 'Conflicting source text or description for ' + namespace + '.' + key,
         })
-      else if (definition.description) existing.description = definition.description
+      else if (definition.description)
+        base.entries.set(key, { ...existing, description: definition.description })
       continue
     }
     const temp: Project = { config, catalogs: [], diagnostics: [] }
@@ -265,6 +267,10 @@ function addDefinitions(project: Project, references: Reference[]) {
 }
 
 export async function readProject(config: ResolvedConfig): Promise<Project> {
+  return readInputs(config)
+}
+
+export async function readInputs(config: ResolvedConfig, inputs?: ParsedInputs): Promise<Project> {
   const project: Project = { config, catalogs: [], diagnostics: [] }
   for (const locale of config.locales) {
     const [prefix, suffix] = catalogPath(config, locale, '{namespace}').split('{namespace}')
@@ -277,16 +283,22 @@ export async function readProject(config: ResolvedConfig): Promise<Project> {
       const namespace = file.slice(prefix!.length, -suffix!.length)
       if (!isName(namespace)) throw new Error('Invalid namespace in ' + file)
       const abs = resolve(config.root, file)
-      parseCatalog(
-        project,
-        locale,
-        namespace,
-        relative(config.root, abs),
-        await readFile(abs, 'utf8'),
-      )
+      const path = relative(config.root, abs)
+      const text = await readFile(abs, 'utf8')
+      if (!inputs) {
+        parseCatalog(project, locale, namespace, path, text)
+        continue
+      }
+      const parsed = inputs.catalogs.read(path, text, () => {
+        const temp: Project = { config, catalogs: [], diagnostics: [] }
+        const { entries } = parseCatalog(temp, locale, namespace, path, text)
+        return { entries: Array.from(entries), diagnostics: temp.diagnostics }
+      })
+      project.catalogs.push({ locale, namespace, file: path, entries: new Map(parsed.entries) })
+      for (const issue of parsed.diagnostics) project.diagnostics.push(issue)
     }
   }
-  project.sources = await collectSources(config)
+  project.sources = await collectSources(config, inputs)
   addDefinitions(project, project.sources.references)
   for (const locale of config.locales) {
     if (!isPseudoLocale(locale) || locale === config.sourceLocale) continue

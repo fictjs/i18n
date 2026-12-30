@@ -29,6 +29,7 @@ export { extractSource, analyzeUsage, scanProject, type Usage, type Reference } 
 export { generateTypes } from './types.js'
 export {
   compileProject,
+  createProjectCompiler,
   inspectProject,
   type BuildOptions,
   type BuildResult,

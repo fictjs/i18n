@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { glob } from 'tinyglobby'
+import type { ParsedInputs } from './inputs.js'
 import type { ResolvedConfig } from './config.js'
 import type { Project, Diagnostic } from './catalogs.js'
 
@@ -468,7 +469,7 @@ export function analyzeUsage(
   return { files, references, used }
 }
 
-export async function collectSources(config: ResolvedConfig) {
+export async function collectSources(config: ResolvedConfig, inputs?: ParsedInputs) {
   const files = (
     await glob([...config.include], {
       cwd: config.root,
@@ -484,13 +485,11 @@ export async function collectSources(config: ResolvedConfig) {
   ).sort()
   const references: Reference[] = []
   for (const file of files) {
-    references.push(
-      ...extractSource(
-        file,
-        await readFile(resolve(config.root, file), 'utf8'),
-        config.defaultNamespace,
-      ),
-    )
+    const text = await readFile(resolve(config.root, file), 'utf8')
+    if (!text.includes('@fictjs/i18n')) continue
+    const parse = () => extractSource(file, text, config.defaultNamespace)
+    const refs = inputs ? inputs.sources.read(file, text, parse) : parse()
+    for (const ref of refs) references.push(ref)
   }
   return { files, references }
 }

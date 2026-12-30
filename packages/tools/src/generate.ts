@@ -8,7 +8,8 @@ import {
   type CompiledCatalog,
   type Message,
 } from '@fictjs/i18n/core'
-import { readProject, type Project } from './catalogs.js'
+import { ParsedInputs } from './inputs.js'
+import { readInputs, type Project } from './catalogs.js'
 import { loadConfig, type ProjectOptions } from './config.js'
 import { scanProject, type Usage } from './extract.js'
 import { writeArtifacts, type Artifacts } from './output.js'
@@ -25,10 +26,19 @@ export interface BuildOptions extends ProjectOptions {
 export type OutputCatalogs = Map<string, Map<string, CompiledCatalog>>
 
 export async function inspectProject(options: ProjectOptions = {}) {
+  return inspect(options)
+}
+
+async function inspect(options: ProjectOptions, inputs?: ParsedInputs) {
   const { config, file } = await loadConfig(options)
-  const project = await readProject(config)
-  const usage = await scanProject(project)
-  return { file, project, usage }
+  inputs?.begin(config)
+  try {
+    const project = await readInputs(config, inputs)
+    const usage = await scanProject(project)
+    return { file, project, usage }
+  } finally {
+    inputs?.finish()
+  }
 }
 
 export function toCatalogs(project: Project, usage: Usage): OutputCatalogs {
@@ -125,7 +135,25 @@ export function generateCatalogs(project: Project, output: OutputCatalogs, files
 }
 
 export async function compileProject(options: BuildOptions = {}) {
-  const inspection = await inspectProject(options)
+  return build(options)
+}
+
+/** Reuse file parsing for repeated builds of the same project. Overlapping saves run in order. */
+export function createProjectCompiler(options: BuildOptions = {}) {
+  const inputs = new ParsedInputs()
+  let queue = Promise.resolve()
+  return () => {
+    const next = queue.then(() => build(options, inputs))
+    queue = next.then(
+      () => {},
+      () => {},
+    )
+    return next
+  }
+}
+
+async function build(options: BuildOptions, inputs?: ParsedInputs) {
+  const inspection = await inspect(options, inputs)
   const { project, usage } = inspection
   const ok = !project.diagnostics.some((issue) => issue.level === 'error' || options.strict)
   const files: Artifacts = ok ? generateTypes(project) : new Map()
