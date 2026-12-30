@@ -1,7 +1,7 @@
 import { watch } from 'chokidar'
 import { matchesGlob, resolve, relative, sep } from 'node:path'
 import type { ResolvedConfig } from './config.js'
-import { compileProject, type BuildOptions, type BuildResult } from './generate.js'
+import { createProjectCompiler, type BuildOptions, type BuildResult } from './generate.js'
 
 export function inputKind(config: ResolvedConfig, path: string, configFile?: string) {
   if (path === configFile) return 'config'
@@ -23,6 +23,7 @@ export async function watchProject(
   report: (update: BuildResult | Error) => void,
 ) {
   const root = resolve(options.root ?? process.cwd())
+  const compile = createProjectCompiler(options)
   let previous: BuildResult | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let closed = false
@@ -32,7 +33,7 @@ export async function watchProject(
       if (closed) return
       let update: BuildResult | Error
       try {
-        update = previous = await compileProject(options)
+        update = previous = await compile()
       } catch (error) {
         update = error instanceof Error ? error : new Error(String(error))
       }

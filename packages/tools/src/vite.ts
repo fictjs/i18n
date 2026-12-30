@@ -3,7 +3,7 @@ import { extractSource } from './extract.js'
 import { resolve } from 'node:path'
 import { normalizePath, type Plugin } from 'vite'
 import type { ProjectOptions } from './config.js'
-import { compileProject, type BuildResult } from './generate.js'
+import { createProjectCompiler, type BuildResult } from './generate.js'
 import { formatDiagnostic } from './catalogs.js'
 import { digest } from './output.js'
 import { inputKind } from './watch.js'
@@ -43,12 +43,13 @@ export interface I18nPluginOptions extends ProjectOptions {
 
 export function i18n(options: I18nPluginOptions = {}): Plugin {
   let current: BuildResult
+  let build: ReturnType<typeof createProjectCompiler>
   let root = '',
     event = ''
   let dev = false
   let queue = Promise.resolve()
   async function compile() {
-    const result = await compileProject({ ...options, root })
+    const result = await build()
     if (!result.ok)
       throw new Error(
         result.project.diagnostics
@@ -86,6 +87,7 @@ export function i18n(options: I18nPluginOptions = {}): Plugin {
       root = resolve(config.root, options.root ?? '.')
       dev = config.command === 'serve' && options.hmr !== false
       event = 'fict-i18n:' + digest(root).slice(0, 12)
+      build = createProjectCompiler({ ...options, root })
       current = await compile()
       for (const issue of current.project.diagnostics) config.logger.warn(formatDiagnostic(issue))
     },
