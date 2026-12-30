@@ -2,7 +2,7 @@ import { untrack, useContextAccessor, type FictNode } from '@fictjs/runtime'
 import { reactive } from '@fictjs/runtime/advanced'
 import { jsx } from '@fictjs/runtime/jsx-runtime'
 import { ensure, I18nContext } from './hooks.js'
-import type { AppRichCatalog, DefaultNamespace, Namespace } from './contracts.js'
+import type { AppCatalog, AppRichCatalog, DefaultNamespace, Namespace } from './contracts.js'
 import type { RichHandler, Argument } from './translator.js'
 
 export type RichComponent = (props: { children: FictNode }) => FictNode
@@ -26,7 +26,9 @@ type LooseProps = {
   values?: Readonly<Record<string, Argument>>
   components: Readonly<Record<string, RichComponent>>
 }
-export type TransProps = keyof AppRichCatalog extends never ? LooseProps : RegisteredProps
+export type TransProps = [keyof AppCatalog | keyof AppRichCatalog] extends [never]
+  ? LooseProps
+  : RegisteredProps
 
 /** Render a message as Fict children. Translations can only place application-provided components. */
 export function Trans(props: TransProps): FictNode {

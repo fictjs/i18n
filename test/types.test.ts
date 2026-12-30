@@ -103,11 +103,14 @@ it('keeps the configured default even when the project uses only named namespace
     entry,
     `
     import {createI18n,useI18n} from '@fictjs/i18n'
+    import {Trans} from '@fictjs/i18n/rich'
     import {options} from './generated/catalogs.js'
     const app=createI18n({...options,locale:'en'})
     app.getTranslator('nav')('title')
     // @ts-expect-error No default text
     useI18n().t('title')
+    // @ts-expect-error No rich messages registered
+    Trans({namespace:'nav',id:'title',components:{}})
     const name: 'common'=app.defaultNamespace
     // @ts-expect-error Changing the default would give getTranslator() the wrong key type
     createI18n({...options,locale:'en',defaultNamespace:'nav'})
