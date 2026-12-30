@@ -47,6 +47,7 @@ export function i18n(options: I18nPluginOptions = {}): Plugin {
   let root = '',
     event = ''
   let dev = false
+  const closed = new WeakSet<object>()
   let queue = Promise.resolve()
   async function compile() {
     const result = await build()
@@ -94,6 +95,13 @@ export function i18n(options: I18nPluginOptions = {}): Plugin {
     buildStart() {
       if (!dev) for (const file of inputs(current)) this.addWatchFile(file)
     },
+    closeBundle() {
+      // A restart can create the next environment before closing the old one.
+      // Drain accepted writes and ignore late notifications from the old watcher.
+      if (!dev) return
+      closed.add(this.environment)
+      return queue
+    },
     async watchChange(file) {
       if (!dev && inputKind(current.project.config, file, current.file)) current = await compile()
     },
@@ -127,7 +135,7 @@ export function i18n(options: I18nPluginOptions = {}): Plugin {
       return { code: code + client(event), map: null }
     },
     async hotUpdate({ file, server, modules, timestamp }) {
-      if (!dev) return
+      if (!dev || closed.has(this.environment)) return
       const path = normalizePath(file)
       const out = normalizePath(current.project.config.output) + '/'
       if (path.startsWith(out) && !path.startsWith(out + 'messages/')) {

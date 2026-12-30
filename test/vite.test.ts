@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { build, createServer, type ViteDevServer } from 'vite'
@@ -147,3 +148,42 @@ it('keeps direct per-message modules visible to the normal Vite watcher', async 
     await server.close()
   }
 }, 10000)
+
+it('drains queued catalog writes and ignores late updates after Vite closes', async () => {
+  const { root, config, put } = await fixture()
+  const plugin = i18n({ config })
+  const update = plugin.hotUpdate
+  if (typeof update !== 'function') throw new Error('Expected a hotUpdate handler')
+  let replay!: () => unknown
+  const started = new Promise<void>((resolve) => {
+    plugin.hotUpdate = function (context) {
+      const pending = update.call(this, context)
+      if (this.environment.name === 'client' && context.file.endsWith('/fr/nav.json')) {
+        replay = () => update.call(this, context)
+        resolve()
+      }
+      return pending
+    }
+  })
+  const server = await createServer({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [plugin],
+    server: { middlewareMode: true },
+    optimizeDeps: { noDiscovery: true },
+  })
+  try {
+    await waitForWatchedFiles(server, 'locales/fr/nav.json')
+    await put('locales/fr/nav.json', { home: 'Menu' })
+    await started
+  } finally {
+    await server.close()
+  }
+  const chunk = join(root, 'src/i18n.generated/chunks/fr/bundle-main.js')
+  const output = await readFile(chunk, 'utf8')
+  expect(output).toContain('Menu')
+  await put('locales/fr/nav.json', { home: 'Late' })
+  await replay()
+  expect(await readFile(chunk, 'utf8')).toBe(output)
+})
