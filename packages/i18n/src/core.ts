@@ -23,3 +23,16 @@ export {
   type CompiledCatalog,
   type CatalogInput,
 } from './catalog.js'
+export {
+  createTranslator,
+  createRichTranslator,
+  type RichHandler,
+  type Slot,
+  type Argument,
+  type Values,
+  type MissingKey,
+  type RichValues,
+  type TranslatorOptions,
+  type Translator,
+  type TranslationOptions,
+} from './translator.js'
