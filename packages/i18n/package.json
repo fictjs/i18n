@@ -52,6 +52,16 @@
         "types": "./dist/format.d.cts",
         "default": "./dist/format.cjs"
       }
+    },
+    "./rich": {
+      "import": {
+        "types": "./dist/rich.d.ts",
+        "default": "./dist/rich.js"
+      },
+      "require": {
+        "types": "./dist/rich.d.cts",
+        "default": "./dist/rich.cjs"
+      }
     }
   },
   "peerDependencies": {

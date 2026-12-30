@@ -44,3 +44,10 @@ inline('group.hello', { name: 'Kim' })
 inline('missing')
 // @ts-expect-error Inline interpolation infers names
 inline('group.hello', { id: 1 })
+
+import { Trans } from '@fictjs/i18n/rich'
+Trans({ id: 'terms', components: { link: ({ children }) => children } })
+// @ts-expect-error Missing required link slot
+Trans({ id: 'terms', components: {} })
+// @ts-expect-error Unknown rich key
+Trans({ id: 'unknown', components: {} })
