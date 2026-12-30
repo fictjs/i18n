@@ -60,6 +60,7 @@ try {
     const json = await readFile(join(dir, 'package.json'), 'utf8')
     assert.doesNotMatch(json, /workspace:/)
     await access(join(dir, 'LICENSE'))
+    await access(join(dir, 'README.md'))
   }
   await write(
     'smoke.mjs',
@@ -133,6 +134,54 @@ ssr.createServerI18n({locale:'en'}).dispose()
   const browser = await chromium.launch()
   try {
     const opts = { host: '127.0.0.1', port: 0 }
+    const snippets = async (name) => {
+      const source = await readFile(resolve(name), 'utf8')
+      return Object.fromEntries(
+        Array.from(source.matchAll(/^```(tsx?)\n([\s\S]*?)^```$/gm), (m) => [m[1], m[2]]),
+      )
+    }
+    const start = await snippets('README.md')
+    assert.deepEqual(await snippets('README.zh-CN.md'), start)
+    const starter = join(root, 'starter')
+    bin('fict-i18n', 'init', '--root', starter)
+    bin('fict-i18n', 'compile', '--root', starter)
+    await cp(join(root, 'tsconfig.json'), join(starter, 'tsconfig.json'))
+    await write(
+      'starter/index.html',
+      '<div id="app"></div><script type="module" src="/src/main.tsx"></script>',
+    )
+    await write('starter/vite.config.ts', start.ts)
+    await write('starter/src/main.tsx', start.tsx)
+    bin('fict-i18n', 'check', '--root', starter, '--strict')
+    bin('tsc', '--noEmit', '-p', starter)
+    bin('vite', 'build', starter)
+    const demo = await preview({
+      root: starter,
+      configFile: false,
+      preview: opts,
+      logLevel: 'error',
+    })
+    try {
+      const page = await browser.newPage()
+      page.setDefaultTimeout(8000)
+      const errors = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await page.goto(demo.resolvedUrls.local[0])
+      await page.getByRole('heading', { name: 'Welcome, Lin!' }).waitFor()
+      await page.getByRole('button', { name: '1 item' }).click()
+      await page.getByRole('button', { name: '2 items' }).waitFor()
+      await page.getByRole('button', { name: 'English / 中文' }).click()
+      await page.getByRole('heading', { name: '欢迎，Lin！' }).waitFor()
+      await page.getByRole('button', { name: '共 2 项' }).waitFor()
+      assert.equal(await page.getAttribute('html', 'lang'), 'zh-CN')
+      assert.deepEqual(errors, [])
+      await page.close()
+      console.log(
+        'README starter passed · generated catalogs, types, production counter and locale switch',
+      )
+    } finally {
+      await new Promise((resolve) => demo.httpServer.close(resolve))
+    }
     for (const production of [true, false]) {
       const server = production
         ? await preview({ root, preview: opts, logLevel: 'error' })
