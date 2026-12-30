@@ -19,7 +19,9 @@
     "test:browser": "node scripts/browser.mjs",
     "test:hmr": "node scripts/hmr.mjs",
     "test:example": "node scripts/example.mjs",
-    "example:vite": "pnpm --dir examples/vite dev"
+    "example:vite": "pnpm --dir examples/vite dev",
+    "test:kit": "pnpm --dir examples/kit build && node scripts/kit.mjs",
+    "example:kit": "pnpm --dir examples/kit dev"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

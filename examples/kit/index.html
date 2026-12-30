@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="und">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fict Kit · i18n</title>
+    <style>
+      body {
+        margin: 0;
+        color: #173131;
+        background: #eeeee5;
+        font:
+          18px/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin-inline: auto;
+        padding: 12vh 24px;
+      }
+      h1 {
+        font-size: clamp(2.6rem, 6vw, 4.2rem);
+        line-height: 1.1;
+      }
+      nav {
+        display: flex;
+        gap: 24px;
+      }
+      a {
+        color: #255e57;
+        padding-block: 10px;
+      }
+      a[aria-current='page'] {
+        text-decoration-thickness: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"><!--app-html--></div>
+    <script type="module" src="/src/entry-client.ts"></script>
+  </body>
+</html>
