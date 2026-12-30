@@ -1,0 +1,8 @@
+{
+  "recipient": "收礼人",
+  "hint": "填写姓名",
+  "decrease": "减少一本",
+  "increase": "增加一本",
+  "items": "{count, number} 本",
+  "delivery": "已含<link>标准配送</link>费用。"
+}

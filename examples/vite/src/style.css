@@ -1,0 +1,149 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f6f4ec;
+  color: #242a22;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 1040px;
+  margin: auto;
+  padding: clamp(18px, 5vw, 52px);
+}
+header,
+nav,
+.order,
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+header,
+.order {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+header {
+  border-bottom: 1px solid #c5c9bb;
+  padding-bottom: 1.4rem;
+}
+header strong {
+  font:
+    italic bold 1.68rem Georgia,
+    serif;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+}
+button {
+  cursor: pointer;
+}
+button[aria-pressed='true'],
+button:hover:not(:disabled) {
+  background: #254b3c;
+  color: white;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.spread {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(28px, 6vw, 76px);
+  padding: 3rem 0;
+}
+.paper {
+  display: grid;
+  place-items: center;
+  min-height: 465px;
+  background: #e6e2d4;
+}
+.paper div {
+  width: 51%;
+  aspect-ratio: 0.7;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transform: rotate(-9deg);
+  padding: 1.3rem;
+  font:
+    700 clamp(1.4rem, 4.3vw, 3rem)/0.97 Georgia,
+    serif;
+  color: #fff5d9;
+  border-left: 6px double #723719;
+  background: #b24b21;
+  border-radius: 3px 11px 11px 3px;
+  box-shadow:
+    0 4px #eae3d4,
+    0 6px #6c3218,
+    0 22px 25px #302d1f45;
+}
+small,
+.eyebrow {
+  font:
+    600 0.82rem/1.55 ui-monospace,
+    monospace;
+  letter-spacing: 0.05em;
+}
+.eyebrow,
+a {
+  color: #7c391b;
+}
+h1 {
+  margin: 0.5rem 0;
+  font:
+    500 clamp(2rem, 4vw, 3.4rem)/1.12 Georgia,
+    serif;
+}
+p {
+  margin: 1rem 0 2rem;
+  color: #535c4d;
+}
+input {
+  display: block;
+  width: 100%;
+  border-color: #848975;
+  margin-block: 0.5rem 1.5rem;
+}
+.stepper {
+  border: 1px solid #848975;
+  border-radius: 7px;
+}
+.stepper button {
+  min-width: 44px;
+}
+#delivery {
+  font-size: 0.9rem;
+  margin-bottom: 0;
+}
+@media (max-width: 750px) {
+  .spread {
+    grid-template-columns: 1fr;
+    padding-block: 1.7rem;
+  }
+  .paper {
+    min-height: 260px;
+  }
+  .paper div {
+    width: 139px;
+  }
+  .paper small {
+    font-size: 0.7rem;
+  }
+  nav {
+    gap: 0;
+  }
+}

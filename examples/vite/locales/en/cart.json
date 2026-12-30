@@ -1,0 +1,8 @@
+{
+  "recipient": "Gift recipient",
+  "hint": "Add a name",
+  "decrease": "Remove one",
+  "increase": "Add one",
+  "items": "{count, plural, one {# notebook} other {# notebooks}}",
+  "delivery": "Includes <link>standard delivery</link>."
+}

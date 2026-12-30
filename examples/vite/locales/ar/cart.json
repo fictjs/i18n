@@ -1,0 +1,8 @@
+{
+  "recipient": "اسم المستلم",
+  "hint": "أضف اسماً",
+  "decrease": "حذف دفتر",
+  "increase": "إضافة دفتر",
+  "items": "{count, plural, one {دفتر واحد} two {دفتران} few {# دفاتر} other {# دفتراً}}",
+  "delivery": "يشمل السعر <link>التوصيل العادي</link>."
+}

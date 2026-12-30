@@ -17,7 +17,9 @@
     "check": "pnpm build && pnpm typecheck && pnpm test:types && pnpm lint && pnpm format:check && vitest run",
     "test:types": "tsc -p test-dts",
     "test:browser": "node scripts/browser.mjs",
-    "test:hmr": "node scripts/hmr.mjs"
+    "test:hmr": "node scripts/hmr.mjs",
+    "test:example": "node scripts/example.mjs",
+    "example:vite": "pnpm --dir examples/vite dev"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
